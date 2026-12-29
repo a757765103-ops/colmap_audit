@@ -1,0 +1,25 @@
+# Local planning and application materials
+/00_先读我.md
+/01_ColmapAudit_项目申报书.md
+/02_ColmapAudit_开发说明.md
+/03_ColmapAudit_提交计划.md
+
+# Keep real datasets, credentials and local reports outside the sample corpus.
+/private/
+/audit_txt/
+/sparse/
+.env
+.env.*
+!.env.example
+
+# MoonBit and native builds
+/_build/
+/target/
+/dist/
+/.mooncakes/
+
+# Python reference environment and caches
+/.reference-env/
+/.venv/
+__pycache__/
+*.py[cod]

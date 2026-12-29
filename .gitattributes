@@ -1,0 +1,4 @@
+* text=auto eol=lf
+
+# Empty observation lines and trailing newlines are significant in COLMAP.
+fixtures/**/*.txt -text
