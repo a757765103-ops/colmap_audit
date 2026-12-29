@@ -30,3 +30,25 @@
 | T10 | 将最小告警长度改为 4，仍保留长度为 3 的缺口 |
 
 在仓库根目录运行 `python tools/verify_cli.py --data-only` 可检查文件、参数引用和预期状态。此模式不会启动 MoonBit 程序。
+
+## 可选的独立复核
+
+[参考脚本](../tools/check_reference.py) 用 [PyCOLMAP](https://pypi.org/project/pycolmap/4.2.1/) 读取 8 组合法场景，核对模型统计，并在两组主样例上重新投影。脚本对 T08 和 T09 直接检查构造的错误。PyCOLMAP 只用于测试，建议使用单独的虚拟环境。
+
+在 Windows PowerShell 中运行以下命令。
+
+```powershell
+py -3.11 -m venv .reference-env
+.\.reference-env\Scripts\python.exe -m pip install pycolmap==4.2.1
+.\.reference-env\Scripts\python.exe tools/check_reference.py
+```
+
+在 Linux 或 macOS 上可使用以下命令。
+
+```sh
+python3 -m venv .reference-env
+.reference-env/bin/python -m pip install pycolmap==4.2.1
+.reference-env/bin/python tools/check_reference.py
+```
+
+正常结果有 8 行 `REFERENCE OK` 和 2 行 `FAULT INJECTION OK`。
