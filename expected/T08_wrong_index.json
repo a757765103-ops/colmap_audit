@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "status": "error",
+  "code": "TRACK_MISMATCH",
+  "file": "points3D.txt",
+  "line": 2
+}

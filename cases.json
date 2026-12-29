@@ -1,0 +1,132 @@
+[
+  {
+    "id": "T01_complete",
+    "args": [
+      "analyze",
+      "fixtures/gap",
+      "--manifest",
+      "fixtures/lists/registered.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 0,
+    "expected": "expected/T01_complete.json"
+  },
+  {
+    "id": "T02_gap",
+    "args": [
+      "analyze",
+      "fixtures/gap",
+      "--manifest",
+      "fixtures/lists/all8.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 1,
+    "expected": "expected/T02_gap.json"
+  },
+  {
+    "id": "T03_scattered",
+    "args": [
+      "analyze",
+      "fixtures/scattered",
+      "--manifest",
+      "fixtures/lists/all8.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 0,
+    "expected": "expected/T03_scattered.json"
+  },
+  {
+    "id": "T04_no_manifest",
+    "args": [
+      "analyze",
+      "fixtures/gap",
+      "--format",
+      "json"
+    ],
+    "exit": 3,
+    "expected": "expected/T04_no_manifest.json"
+  },
+  {
+    "id": "T05_extra",
+    "args": [
+      "analyze",
+      "fixtures/gap",
+      "--manifest",
+      "fixtures/lists/incomplete.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 1,
+    "expected": "expected/T05_extra.json"
+  },
+  {
+    "id": "T06_empty",
+    "args": [
+      "analyze",
+      "fixtures/empty",
+      "--manifest",
+      "fixtures/lists/registered.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 1,
+    "expected": "expected/T06_empty.json"
+  },
+  {
+    "id": "T07_unset",
+    "args": [
+      "analyze",
+      "fixtures/unset_error",
+      "--manifest",
+      "fixtures/lists/registered.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 1,
+    "expected": "expected/T07_unset.json"
+  },
+  {
+    "id": "T08_wrong_index",
+    "args": [
+      "analyze",
+      "fixtures/broken_track",
+      "--manifest",
+      "fixtures/lists/registered.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 2,
+    "expected": "expected/T08_wrong_index.json"
+  },
+  {
+    "id": "T09_duplicate",
+    "args": [
+      "analyze",
+      "fixtures/gap",
+      "--manifest",
+      "fixtures/lists/duplicate.txt",
+      "--format",
+      "json"
+    ],
+    "exit": 2,
+    "expected": "expected/T09_duplicate.json"
+  },
+  {
+    "id": "T10_gap_override",
+    "args": [
+      "analyze",
+      "fixtures/gap",
+      "--manifest",
+      "fixtures/lists/all8.txt",
+      "--min-gap",
+      "4",
+      "--format",
+      "json"
+    ],
+    "exit": 0,
+    "expected": "expected/T10_gap_override.json"
+  }
+]

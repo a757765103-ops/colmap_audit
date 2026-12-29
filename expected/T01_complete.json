@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "status": "no_hit",
+  "rules": {
+    "min_gap": 3
+  },
+  "counts": {
+    "cameras": 1,
+    "registered": 5,
+    "points3d": 3,
+    "observations": 7
+  },
+  "mean_track_length": 2.3333333333333335,
+  "error_px": {
+    "count": 3,
+    "unset_count": 0,
+    "mean": 0.75,
+    "p95": 1.5
+  },
+  "images": [
+    {
+      "id": "7",
+      "name": "walk/0001.jpg",
+      "observations": 1
+    },
+    {
+      "id": "11",
+      "name": "walk/0002.jpg",
+      "observations": 2
+    },
+    {
+      "id": "21",
+      "name": "walk/0006.jpg",
+      "observations": 2
+    },
+    {
+      "id": "35",
+      "name": "walk/0007.jpg",
+      "observations": 1
+    },
+    {
+      "id": "57",
+      "name": "walk/0008.jpg",
+      "observations": 1
+    }
+  ],
+  "registration": {
+    "listed": 5,
+    "matched": 5,
+    "rate": 1.0,
+    "missing_runs": [],
+    "extra": []
+  },
+  "findings": []
+}

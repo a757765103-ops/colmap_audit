@@ -1,0 +1,7 @@
+{
+  "schema_version": "1.0",
+  "status": "error",
+  "code": "DUPLICATE_NAME",
+  "file": "duplicate.txt",
+  "line": 2
+}

@@ -1,0 +1,12 @@
+# IMAGE_ID QW QX QY QZ TX TY TZ CAMERA_ID NAME
+# POINTS2D X Y POINT3D_ID
+7 1 0 0 0 0 0 0 4 walk/0001.jpg
+
+11 1 0 0 0 -0.1 0 0 4 walk/0002.jpg
+
+21 1 0 0 0 -0.2 0 0 4 walk/0006.jpg
+
+35 1 0 0 0 -0.3 0 0 4 walk/0007.jpg
+
+57 1 0 0 0 -0.4 0 0 4 walk/0008.jpg
+

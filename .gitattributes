@@ -2,3 +2,4 @@
 
 # Empty observation lines and trailing newlines are significant in COLMAP.
 fixtures/**/*.txt -text
+fixtures/empty/images.txt whitespace=-blank-at-eof
