@@ -15,12 +15,31 @@ pub fn parse_manifest(String) -> Result[Manifest, ManifestError]
 pub struct Manifest {
   names : ReadOnlyArray[String]
 }
+pub fn Manifest::check_registration(Self, String) -> Result[Registration, ManifestError]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum ManifestError {
   EmptyManifest
   BadName(Int32)
   DuplicateName(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct MissingRun {
+  first : Int32
+  last : Int32
+  length : Int32
+  start_name : String
+  end_name : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Registration {
+  listed : Int32
+  matched : Int32
+  rate : Double
+  missing_runs : ReadOnlyArray[MissingRun]
+  extra : ReadOnlyArray[String]
 }
 
 // Type aliases
