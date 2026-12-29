@@ -1,0 +1,1 @@
+// Reusable, in-memory checks. File and terminal I/O live in cmd/main.
