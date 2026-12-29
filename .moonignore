@@ -1,0 +1,14 @@
+# This file replaces .gitignore for MoonBit archives. Package only source,
+# interfaces, MoonBit tests and the two public documents.
+*
+!/LICENSE
+!/README.md
+!/moon.mod
+!/moon.pkg
+!/*.mbt
+!/pkg.generated.mbti
+!/cmd/
+!/cmd/main/
+!/cmd/main/moon.pkg
+!/cmd/main/*.mbt
+!/cmd/main/pkg.generated.mbti
