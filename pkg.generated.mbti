@@ -1,11 +1,27 @@
 // Generated file, DON'T EDIT IT
 package "a757765103-ops/colmap_audit"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
+pub fn parse_manifest(String) -> Result[Manifest, ManifestError]
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Manifest {
+  names : ReadOnlyArray[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ManifestError {
+  EmptyManifest
+  BadName(Int32)
+  DuplicateName(Int32)
+}
 
 // Type aliases
 
