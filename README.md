@@ -1,21 +1,40 @@
 # ColmapAudit
 
-[Mooncakes · 0.1.0](https://mooncakes.io/docs/a757765103-ops/colmap_audit@0.1.0) · [安装与调用](#从-mooncakes-安装) · [命令行示例](#从源码运行命令行) · [Windows 和 Linux CI](https://github.com/a757765103-ops/colmap_audit/actions/workflows/ci.yml)
+[下载离线演示](https://github.com/a757765103-ops/colmap_audit/raw/main/docs/lighthouse-demo.zip) · [Mooncakes 0.2.0](https://mooncakes.io/docs/a757765103-ops/colmap_audit@0.2.0) · [安装与调用](#从-mooncakes-安装) · [命令行示例](#从源码运行命令行) · [Windows 和 Linux CI](https://github.com/a757765103-ops/colmap_audit/actions/workflows/ci.yml)
 
 跑完 COLMAP，8 张图里注册了 5 张。剩下的 3 张恰好是转过墙角的那一段，还是分散在整条路上？
 
 ColmapAudit 用拍摄清单对照稀疏模型，列出没注册的照片、起止位置和文件名。它也会逐条核对图像特征和三维点轨迹，发现索引错位时给出文件名和行号。分析、匹配点处理和报告生成用 MoonBit 实现。命令行通过一个小型 C 接口读取可选的 SQLite 数据库。
 
-![ColmapAudit 离线报告，8 张图匹配 5 张，第 3 到第 5 张连续缺失](docs/report.png)
+## 试一试海角灯塔
+
+**[下载海角灯塔演示包](https://github.com/a757765103-ops/colmap_audit/raw/main/docs/lighthouse-demo.zip)**（约 2.2 MiB）。完整解压后，用浏览器打开 `index.html`。无需联网或安装开发工具。
+
+1. 看顶部的橙色区间。第 3～5 张都没进入模型，8 张里注册了 5 张，注册率为 62.5%。
+2. 选第 3 张，点击两张图下方的 **15**。两侧的放大框会同时指向灯塔上层的窗户。按 Esc 解除固定。
+3. 试着关掉“显示连线”，再点照片放大，用左右方向键翻页。
+
+![海角灯塔合成演示，第 3 张与第 2 张的 15 号匹配点指向同一扇窗](docs/lighthouse.png)
+
+这 8 张图用 Blender 从不同角度渲染。PyCOLMAP 4.2.1 对全部图片提取特征、匹配并做几何验证。为了演示连续缺口，增量重建时只传入第 1、2、6、7、8 张。因此第 3 张和第 2 张有 833 对通过验证的匹配点，第 3 张仍然不在这个模型里。
+
+演示包还包含采集清单、模型 TXT 和只保留图片、相机、关键点与几何验证记录的 `matches.db`。它们足够复现本报告。用下面的命令在仓库根目录重新生成，并核对结果。Windows 上将 `python3` 换成 `python`，给程序路径加上 `.exe`。输出目录需使用新名称。
+
+```sh
+python3 tools/build_cli.py
+python3 tools/check_demo.py --binary dist/colmap-audit --output-dir dist/lighthouse-review
+```
+
+打开 `dist/lighthouse-review/index.html` 即可查看。脚本只给命令行报告加上演示标题和数据说明，统计、连线和放大交互都来自 ColmapAudit。
 
 ## 从 Mooncakes 安装
 
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 后，在仓库外新建一个示例工程。已有 MoonBit 工程时，在工程根目录执行最后一行即可。
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 后，在仓库外新建一个示例工程。已有 MoonBit 工程时，在工程根目录执行最后一行即可。下面的基础示例适用于 0.1.0 及以上版本。要在自己的工程里调用 `report.render_photo_html(review)` 生成带照片的报告，请使用 0.2.0 或更高版本。
 
 ```sh
 moon new --user local audit_demo
 cd audit_demo
-moon add a757765103-ops/colmap_audit@0.1.0
+moon add a757765103-ops/colmap_audit
 ```
 
 ### 在 MoonBit 里调用
@@ -116,7 +135,9 @@ LONG_GAP: Review runs of 3 or more and check adjacent frames or other models.
 
 ## 生成一份离线报告
 
-刚才那段连续缺失，在页首截图里对应三个橙色格子。在 Windows PowerShell 里运行下面两行，再打开生成的 `dist/gap.html`。
+![ColmapAudit 离线报告，8 张图匹配 5 张，第 3 到第 5 张连续缺失](docs/report.png)
+
+刚才那段连续缺失，在截图里对应三个橙色格子。在 Windows PowerShell 里运行下面两行，再打开生成的 `dist/gap.html`。
 
 ```powershell
 python tools/build_cli.py
@@ -136,7 +157,7 @@ python3 tools/build_cli.py
 
 ### 查看原图和匹配连线
 
-这项功能需要用当前源码重新构建命令行。Mooncakes 的 `0.1.0` 仍提供基础报告。下面假设 `images/`、`manifest.txt`、`database.db` 和导出的 `audit_txt/` 在当前目录中。仓库里的小样例只含模型文本和清单。
+这项功能从 0.2.0 起提供。下面假设 `images/`、`manifest.txt`、`database.db` 和导出的 `audit_txt/` 在当前目录中。也可使用解压后的灯塔演示，把模型目录换成 `model`，数据库换成 `matches.db`。
 
 ```powershell
 python tools/build_cli.py
@@ -227,6 +248,7 @@ moon test --target native --deny-warn
 python3 tools/test_gaps_cli.py
 python3 tools/test_analyze_cli.py
 python3 tools/test_photos.py
+python3 tools/check_demo.py --binary dist/colmap-audit
 python3 tools/verify_cli.py --binary dist/colmap-audit
 python3 tools/test_package.py
 ```
@@ -245,6 +267,6 @@ python tools/check_browser.py --binary dist/colmap-audit.exe --channel chrome --
 
 ## 许可与参考
 
-本项目采用 [Apache-2.0](LICENSE)。模型解析参考 [COLMAP](https://github.com/colmap/colmap)（BSD-3-Clause）的[文本格式说明](https://colmap.github.io/format.html)。[PyCOLMAP 4.2.1](https://pypi.org/project/pycolmap/4.2.1/)（BSD-3-Clause）只用于可选的独立验证。
+本项目采用 [Apache-2.0](LICENSE)。模型解析参考 [COLMAP](https://github.com/colmap/colmap)（BSD-3-Clause）的[文本格式说明](https://colmap.github.io/format.html)。[PyCOLMAP 4.2.1](https://pypi.org/project/pycolmap/4.2.1/)（BSD-3-Clause）用于准备灯塔示例和独立验证。灯塔场景和图片均为本项目制作，使用同一许可证。
 
 如果需要读写相机内参，可参考 [moonbit_camera_models](https://mooncakes.io/docs/cxh04/moonbit_camera_models)（Apache-2.0）。ColmapAudit 自行解析核对引用所需的字段，未依赖该库。
