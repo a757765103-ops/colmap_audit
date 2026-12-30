@@ -4,6 +4,8 @@
 
 ColmapAudit 用拍摄清单对照稀疏模型，列出没注册的照片、起止位置和文件名。它也会逐条核对图像特征和三维点轨迹，发现索引错位时给出文件名和行号。库和命令行都用 MoonBit 实现。
 
+![ColmapAudit 离线报告，8 张图匹配 5 张，第 3 到第 5 张连续缺失](docs/report.png)
+
 ## 先跑一个例子
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 和本机 C 编译器。Windows 可用 Visual Studio 的 C++ 桌面开发工具，Linux 可用 GCC。项目默认编译到 Native，CI 使用 `moonc 1.0.0-rc3+59b6157b9`。仓库自带小型文本模型，跑示例无需安装 COLMAP 或下载照片。
@@ -49,6 +51,26 @@ LONG_GAP: Review runs of 3 or more and check adjacent frames or other models.
 ./dist/colmap-audit analyze fixtures/gap --manifest fixtures/lists/all8.txt --min-gap 4 --format json
 ```
 
+## 生成一份离线报告
+
+刚才那段连续缺失，在页首截图里对应三个橙色格子。在 Windows PowerShell 里运行下面两行，再打开生成的 `dist/gap.html`。
+
+```powershell
+python tools/build_cli.py
+.\dist\colmap-audit.exe analyze fixtures/gap --manifest fixtures/lists/all8.txt --format html --output dist/gap.html
+```
+
+在 Linux 上运行下面两行。
+
+```sh
+python3 tools/build_cli.py
+./dist/colmap-audit analyze fixtures/gap --manifest fixtures/lists/all8.txt --format html --output dist/gap.html
+```
+
+这个例子会触发 `LONG_GAP`，报告已生成，程序返回 `1`。再次运行时请换个新文件名，`--output` 会拒绝覆盖已有文件。省略 `--output` 时，HTML 直接写入标准输出。
+
+报告可在浏览器里离线打开。短清单逐张显示，超过 20 张时按连续区间的长度绘制。点击表头排序，输入文件名或图像 ID 筛选。打印会列出所有图像。文件名会出现在报告中，分享前请确认这些名称可以公开。
+
 ## 换成自己的模型
 
 `analyze` 每次读取同一个目录下的 `cameras.txt`、`images.txt` 和 `points3D.txt`。如果手上只有 `sparse/0` 下的二进制模型，先用 [COLMAP](https://colmap.github.io/format.html) 导出到一个新目录。
@@ -76,10 +98,10 @@ walk/0007.jpg
 ## 脚本如何处理结果
 
 ```text
-colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json]
+colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json|html] [--output FILE]
 ```
 
-默认输出文本。脚本请直接调用编译好的程序，按退出码读取对应的输出流。加 `--format json` 后，该流只包含一份 JSON 文档。
+默认输出文本。脚本请直接调用编译好的程序，按退出码读取对应的输出流。加 `--format json` 后，该流只包含一份 JSON 文档。指定 `--output FILE` 时，正常报告改写到新文件，stdout 留空。分析失败时不会创建报告。创建文件失败会返回 `2` 和 `WRITE_FAILED`。HTML 模式下，错误以纯文本写入 stderr。
 
 | 退出码 | 状态 | 含义 | 输出 |
 | --- | --- | --- | --- |
@@ -124,10 +146,11 @@ test "locate a missing capture" {
   let gap = report.registration.unwrap().missing_runs[0]
   assert_eq(gap.start_name, "b.jpg")
   assert_eq(report.status.exit_code(), 1)
+  assert_true(report.render_html().contains("b.jpg"))
 }
 ```
 
-处理外部输入时，匹配 `analyze` 返回的 `Ok(report)` 或 `Err(diagnostic)`。两者都提供 `render_text()` 和 `render_json()`。完整接口见 [pkg.generated.mbti](pkg.generated.mbti)。
+处理外部输入时，匹配 `analyze` 返回的 `Ok(report)` 或 `Err(diagnostic)`。两者都提供 `render_text()` 和 `render_json()`。通过检查后还可以调用 `report.render_html()` 得到完整网页字符串。完整接口见 [pkg.generated.mbti](pkg.generated.mbti)。
 
 ## 本地验证
 
@@ -143,6 +166,16 @@ python3 tools/test_package.py
 ```
 
 Windows 上把 `python3` 换成 `python`，给 `--binary` 后的路径加上 `.exe`。`test_analyze_cli.py` 会构建原生程序。`test_package.py` 会检查本地归档，在另一个 MoonBit 模块里编译并运行上面的示例，无需发布。用 PyCOLMAP 独立复核的步骤和 South Building 的实测结果见[样例说明](fixtures/README.md)。
+
+GitHub Actions 在 Ubuntu 和 Windows 上跑同一套检查。另有两个可单独运行的工具。
+
+- [性能测试](fixtures/README.md#性能复测)记录了 128 张图像、326,515 次观测的 South Building 实测。在这台 Windows 测试机上，生成 HTML 的 5 次中位耗时为 1.94 秒，峰值工作集约 145 MiB。
+- [浏览器检查](tools/check_browser.py)在离线浏览器里打开合成样例，检查手机和桌面宽度、筛选、排序、打印和文件名转义。需要额外安装 Python 的 `playwright` 包。下面的命令使用已安装的 Chrome，将新截图写到 `dist` 目录。也可以将 `chrome` 换成 `msedge`。
+
+```powershell
+python -m pip install playwright
+python tools/check_browser.py --binary dist/colmap-audit.exe --channel chrome --screenshot dist/report.png
+```
 
 ## 许可与参考
 
