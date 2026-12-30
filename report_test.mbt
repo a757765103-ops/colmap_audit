@@ -60,3 +60,19 @@ test "non-empty optional measurements are scalar JSON fields" {
   assert_true(d.render_json().contains("\"line\":2"))
   assert_true(d.render_json().contains("\"file\":\"manifest.txt\""))
 }
+
+///|
+test "text rounds typical readings only, leaving JSON at full precision" {
+  let m = example_model()
+  let report = @colmap_audit.analyze({
+    ..m,
+    points3d: "101 0 0 5 0 0 0 0.123456 7 0 11 1",
+  }).unwrap()
+  assert_true(report.render_text().contains("mean 0.123 px"))
+  assert_true(report.render_json().contains("\"mean\":0.123456"))
+  let tiny = @colmap_audit.analyze({
+    ..m,
+    points3d: "101 0 0 5 0 0 0 0.0001 7 0 11 1",
+  }).unwrap()
+  assert_true(tiny.render_text().contains("mean 0.0001 px"))
+}

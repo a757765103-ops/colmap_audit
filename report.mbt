@@ -123,6 +123,9 @@ pub fn Diagnostic::render_text(self : Diagnostic) -> String {
 fn measure(value : Double?, unit : String) -> String {
   match value {
     None => "n/a"
+    // Keep tiny non-zero readings visible and avoid scaling extreme values.
+    Some(n) if n >= 0.001 && n < 1.0e12 =>
+      ((n * 1000.0).round() / 1000.0).to_string() + unit
     Some(n) => n.to_string() + unit
   }
 }
