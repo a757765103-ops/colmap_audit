@@ -1,6 +1,6 @@
 ///|
 /// Counts come from the actual records, regardless of comments in the files.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub struct Counts {
   cameras : Int32
   registered : Int32

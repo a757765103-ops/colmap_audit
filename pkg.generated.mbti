@@ -3,6 +3,7 @@ package "a757765103-ops/colmap_audit"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -19,8 +20,9 @@ pub(all) enum AuditStatus {
   Review
   Partial
 }
+pub fn AuditStatus::exit_code(Self) -> Int32
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub struct Counts {
   cameras : Int32
   registered : Int32
@@ -35,6 +37,9 @@ pub(all) struct Diagnostic {
   line : Int32?
   message : String
 }
+pub fn Diagnostic::render_json(Self) -> String
+pub fn Diagnostic::render_text(Self) -> String
+pub impl @json.ToJson for Diagnostic
 
 #derive(Eq, @debug.Debug)
 pub struct ErrorMetrics {
@@ -43,6 +48,7 @@ pub struct ErrorMetrics {
   mean : Double?
   p95 : Double?
 }
+pub impl @json.ToJson for ErrorMetrics
 
 #derive(Eq, @debug.Debug)
 pub struct ImageSummary {
@@ -50,6 +56,7 @@ pub struct ImageSummary {
   name : String
   observations : Int32
 }
+pub impl @json.ToJson for ImageSummary
 
 #derive(Eq, @debug.Debug)
 pub struct Manifest {
@@ -64,7 +71,7 @@ pub(all) enum ManifestError {
   DuplicateName(Int32)
 }
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub struct MissingRun {
   first : Int32
   last : Int32
@@ -79,7 +86,7 @@ pub(all) struct ModelText {
   points3d : String
 }
 
-#derive(Eq, @debug.Debug)
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub struct Registration {
   listed : Int32
   matched : Int32
@@ -87,6 +94,7 @@ pub struct Registration {
   missing_runs : ReadOnlyArray[MissingRun]
   extra : ReadOnlyArray[String]
 }
+pub fn Registration::render_text(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub struct Report {
@@ -99,6 +107,9 @@ pub struct Report {
   registration : Registration?
   findings : ReadOnlyArray[String]
 }
+pub fn Report::render_json(Self) -> String
+pub fn Report::render_text(Self) -> String
+pub impl @json.ToJson for Report
 
 // Type aliases
 

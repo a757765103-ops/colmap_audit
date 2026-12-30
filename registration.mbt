@@ -1,6 +1,6 @@
 ///|
 /// Inclusive, one-based positions in the capture sequence.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub struct MissingRun {
   first : Int32
   last : Int32
@@ -11,7 +11,7 @@ pub struct MissingRun {
 
 ///|
 /// Matches use full relative names. Images outside the manifest are not counted.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub struct Registration {
   listed : Int32
   matched : Int32

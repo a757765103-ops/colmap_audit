@@ -39,27 +39,6 @@ fn describe_error(source : String, error : @audit.ManifestError) -> String {
 }
 
 ///|
-fn render_gaps(report : @audit.Registration) -> String {
-  let tenths = (report.rate * 1000.0 + 0.5).to_int()
-  let lines = [
-    "Matched \{report.matched}/\{report.listed} (\{tenths / 10}.\{tenths % 10}%)",
-  ]
-  for run in report.missing_runs {
-    if run.length == 1 {
-      lines.push("Missing \{run.first}: \{run.start_name}")
-    } else {
-      lines.push(
-        "Missing \{run.first}-\{run.last}: \{run.start_name} .. \{run.end_name}",
-      )
-    }
-  }
-  for path in report.extra {
-    lines.push("Outside manifest: \{path}")
-  }
-  lines.join("\n")
-}
-
-///|
 async fn run(command : Command) -> Result[String, String] {
   guard command is Gaps(manifest_path, registered_path) else { return Ok(HELP) }
   let input = @fs.read_text(manifest_path) catch {
@@ -73,7 +52,7 @@ async fn run(command : Command) -> Result[String, String] {
     _ => return Err("REGISTERED: READ_FAILED (expected a UTF-8 text file)")
   }
   match manifest.check_registration(registered) {
-    Ok(report) => Ok(render_gaps(report))
+    Ok(report) => Ok(report.render_text())
     Err(problem) => Err(describe_error("REGISTERED", problem))
   }
 }
