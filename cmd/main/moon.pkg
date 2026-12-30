@@ -2,6 +2,8 @@ import {
   "a757765103-ops/colmap_audit" @audit,
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
+  "moonbitlang/core/path",
+  "moonbitlang/core/string",
   "moonbitlang/core/async/stdio",
 }
 

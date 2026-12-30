@@ -1,0 +1,112 @@
+///|
+const HELP =
+  #|ColmapAudit
+  #|
+  #|Usage: colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--format text|json]
+  #|       colmap-audit gaps MANIFEST REGISTERED
+  #|       colmap-audit --help
+  #|
+  #|analyze reads cameras.txt, images.txt and points3D.txt from a single model.
+  #|--manifest  UTF-8 image paths, one per line in capture order (optional)
+  #|--min-gap   Review a missing run of K or more images (positive integer, default 3)
+  #|--format    Human-readable text (default) or one JSON document
+  #|Exit codes: 0 no findings, 1 review, 2 input error, 3 no manifest.
+  #|
+  #|gaps compares two UTF-8 lists of paths. REGISTERED may be in any order.
+  #|Exit codes: 0 completed comparison, 2 invalid arguments or input.
+
+///|
+#derive(Eq, Debug)
+struct Options {
+  directory : String
+  manifest : String?
+  min_gap : Int32
+  json : Bool
+}
+
+///|
+#derive(Eq, Debug)
+enum Command {
+  Help
+  Gaps(String, String)
+  Analyze(Options)
+}
+
+///|
+fn parse_args(args : ArrayView[String]) -> Result[Command, String] {
+  match args {
+    ["--help"] | ["-h"] | ["analyze" | "gaps", "--help" | "-h"] => Ok(Help)
+    ["gaps", manifest, registered] if !manifest.has_prefix("-") &&
+      !registered.has_prefix("-") => Ok(Gaps(manifest, registered))
+    ["gaps", ..] => Err("Expected: gaps MANIFEST REGISTERED")
+    ["analyze", directory, ..] if !directory.has_prefix("-") &&
+      !directory.is_empty() => parse_options(directory, args[2:])
+    ["analyze", ..] => Err("Missing MODEL_DIR. See --help.")
+    [] => Err("Missing command. See --help.")
+    _ => Err("Unknown command or invalid arguments. See --help.")
+  }
+}
+
+///|
+fn parse_options(
+  directory : String,
+  args : ArrayView[String],
+) -> Result[Command, String] {
+  let mut manifest = None
+  let mut min_gap = None
+  let mut json = None
+  for i = 0; i < args.length(); i = i + 2 {
+    let flag = args[i]
+    guard i + 1 < args.length() &&
+      !args[i + 1].is_empty() &&
+      !args[i + 1].has_prefix("--") else {
+      return Err("Expected a value for \{flag}. See --help.")
+    }
+    let value = args[i + 1]
+    match flag {
+      "--manifest" => {
+        guard manifest is None else { return Err("Repeated --manifest.") }
+        manifest = Some(value)
+      }
+      "--min-gap" => {
+        guard min_gap is None else { return Err("Repeated --min-gap.") }
+        let message = "--min-gap expects a positive integer."
+        guard value.iter().all(ch => ch.is_ascii_digit()) else {
+          return Err(message)
+        }
+        let k = @string.parse_int(value, radix=10) catch {
+          _ => return Err(message)
+        }
+        guard k > 0 else { return Err(message) }
+        min_gap = Some(k)
+      }
+      "--format" => {
+        guard json is None else { return Err("Repeated --format.") }
+        guard value == "text" || value == "json" else {
+          return Err("--format expects text or json.")
+        }
+        json = Some(value == "json")
+      }
+      _ => return Err("Unknown option \{flag}. See --help.")
+    }
+  }
+  Ok(
+    Analyze({
+      directory,
+      manifest,
+      min_gap: min_gap.unwrap_or(3),
+      json: json.unwrap_or(false),
+    }),
+  )
+}
+
+///|
+/// Even argument errors must respect a requested machine-readable format.
+fn wants_json(args : ArrayView[String]) -> Bool {
+  for i = 0; i + 1 < args.length(); i = i + 1 {
+    if args[i] == "--format" && args[i + 1] == "json" {
+      return true
+    }
+  }
+  false
+}

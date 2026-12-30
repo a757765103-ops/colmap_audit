@@ -46,3 +46,17 @@ test "error renderers keep file and line and do not emit a partial report" {
   assert_true(e.render_json().contains("\"status\":\"error\""))
   assert_false(e.render_json().contains("\"counts\""))
 }
+
+///|
+test "non-empty optional measurements are scalar JSON fields" {
+  let r = @colmap_audit.analyze(example_model(), manifest="a.jpg\ne.jpg").unwrap()
+  let body = r.render_json()
+  assert_true(body.contains("\"mean\":0.25"))
+  assert_true(body.contains("\"registration\":{"))
+  assert_true(body.contains("\"mean_track_length\":2"))
+  guard @colmap_audit.analyze(example_model(), manifest="a\na") is Err(d) else {
+    fail("expected duplicate")
+  }
+  assert_true(d.render_json().contains("\"line\":2"))
+  assert_true(d.render_json().contains("\"file\":\"manifest.txt\""))
+}

@@ -13,6 +13,9 @@ import {
 #derive(Eq, @debug.Debug)
 type Command
 
+#derive(Eq, @debug.Debug)
+type Options
+
 // Type aliases
 
 // Traits

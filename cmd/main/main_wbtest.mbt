@@ -21,3 +21,50 @@ test "gaps requires a capture list followed by a registered list" {
   assert_true(parse_args(["gaps", "a", "b", "c"]) is Err(_))
   assert_true(parse_args(["gaps", "a", "--json"]) is Err(_))
 }
+
+///|
+test "analysis accepts unordered flags, positive thresholds and optional manifest" {
+  assert_eq(
+    parse_args(["analyze", "model"]),
+    Ok(
+      Analyze({ directory: "model", manifest: None, min_gap: 3, json: false, }),
+    ),
+  )
+  assert_eq(
+    parse_args([
+      "analyze", "a b", "--format", "json", "--min-gap", "4", "--manifest", "c.txt",
+    ]),
+    Ok(
+      Analyze({
+        directory: "a b",
+        manifest: Some("c.txt"),
+        min_gap: 4,
+        json: true,
+      }),
+    ),
+  )
+  assert_eq(parse_args(["analyze", "--help"]), Ok(Help))
+}
+
+///|
+test "analysis rejects invalid and duplicate values, respecting an error format" {
+  for
+    args in [
+      ["analyze"],
+      ["analyze", "--format", "json"],
+      ["analyze", "model", "--manifest"],
+      ["analyze", "m", "--min-gap", "-1"],
+      ["analyze", "m", "--min-gap", "0"],
+      ["analyze", "m", "--min-gap", "2147483648"],
+      ["analyze", "m", "--min-gap", "3.5"],
+      ["analyze", "m", "--format", "xml"],
+      ["analyze", "m", "--extra", "x"],
+      ["analyze", "m", "--manifest", "a", "--manifest", "b"],
+      ["analyze", "m", "--min-gap", "1", "--min-gap", "2"],
+      ["analyze", "m", "--format", "text", "--format", "json"],
+    ] {
+    assert_true(parse_args(args) is Err(_))
+  }
+  assert_true(wants_json(["analyze", "m", "--manifest", "--format", "json"]))
+  assert_false(wants_json(["analyze", "m", "--format", "text"]))
+}

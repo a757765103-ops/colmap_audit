@@ -29,13 +29,23 @@ pub impl ToJson for ImageSummary with fn to_json(self) {
 }
 
 ///|
+/// The external schema uses a scalar/object or null. The default encoding
+/// for MoonBit options wraps a present value in a one-element array.
+fn[T : ToJson] nullable(value : T?) -> Json {
+  match value {
+    Some(item) => ToJson::to_json(item)
+    None => null
+  }
+}
+
+///|
 /// Keep mean and p95 explicit even when no point has an estimated error.
 pub impl ToJson for ErrorMetrics with fn to_json(self) {
   {
     "count": self.count,
     "unset_count": self.unset_count,
-    "mean": self.mean,
-    "p95": self.p95,
+    "mean": nullable(self.mean),
+    "p95": nullable(self.p95),
   }
 }
 
@@ -46,10 +56,10 @@ pub impl ToJson for Report with fn to_json(self) {
     "status": self.status.label(),
     "rules": { "min_gap": self.min_gap },
     "counts": self.counts,
-    "mean_track_length": self.mean_track_length,
+    "mean_track_length": nullable(self.mean_track_length),
     "error_px": self.error_px,
     "images": self.images,
-    "registration": self.registration,
+    "registration": nullable(self.registration),
     "findings": self.findings,
   }
 }
@@ -60,8 +70,8 @@ pub impl ToJson for Diagnostic with fn to_json(self) {
     "schema_version": "1.0",
     "status": "error",
     "code": self.code,
-    "file": self.file,
-    "line": self.line,
+    "file": nullable(self.file),
+    "line": nullable(self.line),
     "message": self.message,
   }
 }
