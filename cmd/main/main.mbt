@@ -61,11 +61,23 @@ async fn main {
     Ok(Analyze(options)) =>
       match run_analysis(options) {
         Err(d) => emit_error(d, options.format == Json)
-        Ok(report) => {
+        Ok((report, manifest)) => {
           let text = match options.format {
             Text => report.render_text()
             Json => report.render_json()
-            Html => report.render_html()
+            Html =>
+              match (options.images, options.output) {
+                (Some(images), Some(output)) =>
+                  match
+                    render_photos(options, report, manifest, images, output) {
+                    Ok(html) => html
+                    Err(problem) => {
+                      emit_error(problem, false)
+                      return
+                    }
+                  }
+                _ => report.render_html()
+              }
           }
           match options.output {
             None => @stdio.stdout.text.write(text + "\n")

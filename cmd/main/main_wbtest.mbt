@@ -33,6 +33,9 @@ test "analysis accepts unordered flags, positive thresholds and optional manifes
         min_gap: 3,
         format: Text,
         output: None,
+        images: None,
+        database: None,
+        others: [],
         strict_tracks: false,
       }),
     ),
@@ -50,6 +53,9 @@ test "analysis accepts unordered flags, positive thresholds and optional manifes
         strict_tracks: true,
         format: Json,
         output: None,
+        images: None,
+        database: None,
+        others: [],
       }),
     ),
   )
@@ -93,4 +99,36 @@ test "HTML output can be directed to a path containing spaces" {
   assert_eq(opts.format, Html)
   assert_eq(opts.output, Some("my report.html"))
   assert_false(wants_json(["analyze", "model", "--format", "html"]))
+}
+
+///|
+test "photo options require a local HTML file and a clear model scope" {
+  let flags = [
+    "analyze", "main", "--format", "html", "--output", "out.html", "--images", "my photos",
+  ]
+  for
+    args in [
+      ["analyze", "m", "--images", "dir"],
+      ["analyze", "m", "--format", "html", "--database", "db"],
+      ["analyze", "m", "--format", "json", "--output", "out", "--images", "dir"],
+      ["analyze", "m", "--format", "html", "--images", "dir"],
+      flags + ["--images", "again"],
+      flags + ["--database", "a", "--database", "b"],
+      flags + ["--also-model", "other"],
+      flags + ["--manifest", "file", "--also-model", "main"],
+      flags +
+      ["--manifest", "file", "--also-model", "other", "--also-model", "other"],
+    ] {
+    assert_true(parse_args(args[:]) is Err(_))
+  }
+  let args = flags +
+    [
+      "--manifest", "m", "--also-model", "a", "--database", "db", "--also-model",
+      "b",
+    ]
+  guard parse_args(args[:]) is Ok(Analyze(opts)) else {
+    fail("valid photo arguments")
+  }
+  assert_eq(opts.others, ["a", "b"])
+  assert_eq(opts.database, Some("db"))
 }

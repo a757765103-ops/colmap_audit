@@ -11,4 +11,5 @@
 !/cmd/main/
 !/cmd/main/moon.pkg
 !/cmd/main/*.mbt
+!/cmd/main/sqlite_reader.c
 !/cmd/main/pkg.generated.mbti

@@ -3,6 +3,7 @@ const HELP =
   #|ColmapAudit
   #|
   #|Usage: colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json|html] [--output FILE]
+  #|       colmap-audit analyze MODEL_DIR --format html --output FILE --images DIR [--database FILE] [--manifest FILE [--also-model DIR]...]
   #|       colmap-audit gaps MANIFEST REGISTERED
   #|       colmap-audit --help
   #|
@@ -10,8 +11,12 @@ const HELP =
   #|--manifest  UTF-8 image paths, one per line in capture order (optional)
   #|--min-gap   Review a missing run of K or more images (positive integer, default 3)
   #|--strict-tracks  Require at most one feature per image for each 3D point
-  #|--format    Human-readable text (default), JSON or a standalone HTML report
+  #|--format    Human-readable text (default), JSON or an offline HTML report
   #|--output    Create a new report file instead of writing to stdout (no overwrite)
+  #|--images    Link local photo previews (requires --format html and --output)
+  #|--database  Read verified matches from a COLMAP database (requires --images)
+  #|--also-model  Include another TXT model in the photo overview (repeatable, requires --images and --manifest)
+  #|Metrics, findings and exit codes always describe the primary model.
   #|Exit codes: 0 no findings, 1 review, 2 input error, 3 no manifest.
   #|
   #|gaps compares two UTF-8 lists of paths. REGISTERED may be in any order.
@@ -34,6 +39,9 @@ struct Options {
   strict_tracks : Bool
   format : Format
   output : String?
+  images : String?
+  database : String?
+  others : Array[String]
 }
 
 ///|
@@ -68,6 +76,9 @@ fn parse_options(
   let mut min_gap = None
   let mut format = None
   let mut output = None
+  let mut images = None
+  let mut database = None
+  let others = []
   let mut strict_tracks = false
   let mut i = 0
   while i < args.length() {
@@ -88,6 +99,20 @@ fn parse_options(
     let value = args[i + 1]
     i += 2
     match flag {
+      "--images" => {
+        guard images is None else { return Err("Repeated --images.") }
+        images = Some(value)
+      }
+      "--database" => {
+        guard database is None else { return Err("Repeated --database.") }
+        database = Some(value)
+      }
+      "--also-model" => {
+        if value == directory || others.contains(value) {
+          return Err("Repeated model directory.")
+        }
+        others.push(value)
+      }
       "--manifest" => {
         guard manifest is None else { return Err("Repeated --manifest.") }
         manifest = Some(value)
@@ -122,6 +147,15 @@ fn parse_options(
       _ => return Err("Unknown option \{flag}. See --help.")
     }
   }
+  if images is Some(_) && (format != Some(Html) || output is None) {
+    return Err("--images requires --format html and --output FILE.")
+  }
+  if database is Some(_) && images is None {
+    return Err("--database requires --images DIR.")
+  }
+  if !others.is_empty() && (images is None || manifest is None) {
+    return Err("--also-model requires --images DIR and --manifest FILE.")
+  }
   Ok(
     Analyze({
       directory,
@@ -130,6 +164,9 @@ fn parse_options(
       strict_tracks,
       format: format.unwrap_or(Text),
       output,
+      images,
+      database,
+      others,
     }),
   )
 }

@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/path",
   "moonbitlang/core/string",
   "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
 }
 
 supported_targets = "-all+native"
@@ -12,5 +13,6 @@ supported_targets = "-all+native"
 pkgtype(kind: "executable")
 
 options(
+  "native-stub": [ "sqlite_reader.c" ],
   "allow-experimental-packages": true,
 )

@@ -23,7 +23,7 @@ def main():
         workspace = Path(folder)
         library, consumer = workspace / "lib", workspace / "client"
         with zipfile.ZipFile(archive) as module:
-            allowed = {"README.md", "LICENSE", "moon.mod"}
+            allowed = {"README.md", "LICENSE", "moon.mod", "cmd/main/sqlite_reader.c"}
             for base in [ROOT, ROOT / "cmd" / "main"]:
                 for item in base.iterdir():
                     if item.suffix in {".mbt", ".mbti"} or item.name == "moon.pkg":
@@ -55,6 +55,14 @@ test "use the archive from another module" {
   let r = @colmap_audit.analyze(m, manifest="a.jpg").unwrap()
   assert_eq(r.counts.observations, 1)
   assert_eq(r.status.exit_code(), 0)
+  let page = r.render_photo_html({
+    folder: "photos", database: false, model_count: 1,
+    photos: [{
+      name: "a.jpg", available: true, models: [0], size: None,
+      keypoints: None, best: None,
+    }],
+  })
+  assert_true(page.contains("photo-data"))
   let bad = { ..m, points3d: "456 0 0 2 1 2 3 0.5 9 0" }
   guard @colmap_audit.analyze(bad) is Err(d) else { fail("accepted bad link") }
   assert_eq(d.code, "TRACK_MISMATCH")

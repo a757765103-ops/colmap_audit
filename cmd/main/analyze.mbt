@@ -30,7 +30,7 @@ async fn binary_only(dir : String) -> Bool {
 ///|
 async fn run_analysis(
   opts : Options,
-) -> Result[@audit.Report, @audit.Diagnostic] {
+) -> Result[(@audit.Report, String?), @audit.Diagnostic] {
   let dir = opts.directory
   let cameras = @fs.read_text(model_path(dir, "cameras.txt")) catch {
     _ => {
@@ -59,7 +59,7 @@ async fn run_analysis(
         text,
         min_gap=opts.min_gap,
         strict_tracks=opts.strict_tracks,
-      )
+      ).map(report => (report, None))
     Some(path) => {
       let name = @path.Path(path).basename().to_owned()
       let manifest = @fs.read_text(path) catch {
@@ -71,7 +71,7 @@ async fn run_analysis(
         manifest_name=name,
         min_gap=opts.min_gap,
         strict_tracks=opts.strict_tracks,
-      )
+      ).map(report => (report, Some(manifest)))
     }
   }
 }
