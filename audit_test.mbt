@@ -123,3 +123,18 @@ test "distinct features in one image can share a 3D point, but cannot be claimed
   }
   assert_eq(d.code, "DUPLICATE_TRACK")
 }
+
+///|
+test "unestimated points still contribute to track lengths but not pixel statistics" {
+  let m = example_model()
+  let report = @colmap_audit.analyze(
+    { ..m, points3d: "101 0 0 5 0 0 0 -1 11 1 7 0", },
+    manifest="a.jpg\ne.jpg",
+  ).unwrap()
+  assert_eq(report.status, Review)
+  assert_eq(report.findings, ["UNESTIMATED_ERROR"])
+  assert_eq(report.mean_track_length, Some(2.0))
+  let e = report.error_px
+  assert_eq(e.count + e.unset_count, report.counts.points3d)
+  assert_eq((e.count, e.unset_count, e.mean, e.p95), (0, 1, None, None))
+}

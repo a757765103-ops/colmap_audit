@@ -60,3 +60,36 @@ test "only the capture order determines adjacency across nonconsecutive frame na
   assert_eq(a.missing_runs.map(run => run.length), [2])
   assert_eq(b.missing_runs.map(run => run.length), [1, 1])
 }
+
+///|
+test "all 256 subsets of eight captures account for every position exactly once" {
+  let names = ["e", "b", "g", "c", "d", "h", "f", "a"]
+  let manifest = @colmap_audit.parse_manifest(names.join("\n")).unwrap()
+  for mask in 0..<(1 << names.length()) {
+    let registered = ["outside/a", "outside/b"]
+    let missing = []
+    for i, name in names {
+      if (mask & (1 << i)) != 0 {
+        registered.push(name)
+      } else {
+        missing.push(i + 1)
+      }
+    }
+    let report = manifest.check_registration(registered.join("\n")).unwrap()
+    assert_eq(report.matched + report.extra.length(), registered.length())
+    assert_eq(report.listed - report.matched, missing.length())
+    let positions = []
+    let mut last = -1
+    for run in report.missing_runs {
+      assert_true(run.first > last + 1)
+      assert_eq(run.last - run.first + 1, run.length)
+      assert_eq(run.start_name, names[run.first - 1])
+      assert_eq(run.end_name, names[run.last - 1])
+      for i in run.first..<=run.last {
+        positions.push(i)
+      }
+      last = run.last
+    }
+    assert_eq(positions, missing)
+  }
+}
