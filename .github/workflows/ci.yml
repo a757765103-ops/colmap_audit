@@ -64,6 +64,7 @@ jobs:
           ${{ matrix.python }} tools/test_gaps_cli.py -v
           ${{ matrix.python }} tools/test_analyze_cli.py -v
           ${{ matrix.python }} tools/verify_cli.py --binary ${{ matrix.binary }}
+          ${{ matrix.python }} tools/benchmark.py --binary ${{ matrix.binary }} --model-dir fixtures/gap --manifest fixtures/lists/all8.txt --format html --repeat 2
 
       - name: Check public interfaces and test the packaged library
         run: |
