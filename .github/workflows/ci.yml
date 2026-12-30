@@ -40,8 +40,8 @@ jobs:
           python3 tools/test_analyze_cli.py -v
           python3 tools/verify_cli.py --binary dist/colmap-audit
 
-      - name: Check public interfaces and package contents
+      - name: Check public interfaces and test a separate consumer of the local package
         run: |
           moon info
           git diff --exit-code -- '*.mbti'
-          moon package --list
+          python3 tools/test_package.py

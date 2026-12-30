@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,7 +15,8 @@ def build_cli():
         cwd=ROOT,
     )
     binary, = json.loads(output)["artifacts_path"]
-    dest = ROOT / "dist" / ("colmap-audit" + Path(binary).suffix)
+    # Moon can name the build artifact main.exe even on Linux.
+    dest = ROOT / "dist" / ("colmap-audit.exe" if sys.platform == "win32" else "colmap-audit")
     dest.parent.mkdir(exist_ok=True)
     shutil.copy2(binary, dest)
     return dest
