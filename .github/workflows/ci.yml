@@ -30,12 +30,15 @@ jobs:
           moon fmt --check
           moon check --target native --deny-warn
 
-      - name: Build and test
+      - name: Build and test MoonBit
         run: |
           moon build --target native --deny-warn
           moon test --target native --deny-warn
-          python3 tools/verify_cli.py --data-only
+      - name: Verify native CLI reports, diagnostics and exit codes
+        run: |
           python3 tools/test_gaps_cli.py -v
+          python3 tools/test_analyze_cli.py -v
+          python3 tools/verify_cli.py --binary dist/colmap-audit
 
       - name: Check public interfaces and package contents
         run: |
