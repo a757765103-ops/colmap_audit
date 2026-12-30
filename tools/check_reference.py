@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Optional cross-check against PyCOLMAP 4.2.1. Does not run MoonBit."""
+"""Check fixture expectations or a native CLI report against PyCOLMAP 4.2.1."""
+import argparse
+import json
 import math
 from pathlib import Path
-import json
+import subprocess
+
 import pycolmap
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,16 +16,16 @@ def require(test, message):
         raise ValueError(message)
 
 
-def check(name, doc, case):
+def compare_model(directory, doc):
     rec = pycolmap.Reconstruction()
-    rec.read_text(str(ROOT / name))
+    rec.read_text(str(directory))
     require(rec.is_valid(), "PyCOLMAP rejected model")
     ids = sorted(rec.reg_image_ids())
     expected_counts = dict(cameras=rec.num_cameras(), registered=len(ids),
                            points3d=rec.num_points3D(), observations=rec.compute_num_observations())
     require(doc["counts"] == expected_counts, "counts")
-    rows = [dict(id=str(i), name=rec.image(i).name, observations=rec.image(i).num_points3D)
-            for i in ids]
+    rows = [dict(id=str(i), name=rec.image(i).name.strip().replace("\\", "/").removeprefix("./"),
+                 observations=rec.image(i).num_points3D) for i in ids]
     require(rows == doc["images"], "observations per image")
     if expected_counts["points3d"]:
         require(math.isclose(rec.compute_mean_track_length(), doc["mean_track_length"]), "track length")
@@ -36,6 +39,11 @@ def check(name, doc, case):
         require(errors[math.ceil(len(errors)*.95)-1] == er["p95"], "p95")
     else:
         require(er["mean"] is None and er["p95"] is None, "empty error set")
+    return rec
+
+
+def check(name, doc, case):
+    rec = compare_model(ROOT / name, doc)
     if Path(name).name in ("gap","scattered"):
         rec.update_point_3d_errors()
         require(all(math.isclose(rec.point3D(i).error, e) for i,e in [(101,.25),(305,.5),(987,1.5)]),
@@ -43,7 +51,7 @@ def check(name, doc, case):
     args = case["args"]
     if "--manifest" in args:
         order = (ROOT/args[args.index("--manifest")+1]).read_text(encoding="utf-8").splitlines()
-        seen = {row["name"] for row in rows}
+        seen = {rec.image(i).name for i in rec.reg_image_ids()}
         r = doc["registration"]
         require(r["listed"] == len(order) and r["extra"] == sorted(seen-set(order)), "extra or listed")
         n = len(seen.intersection(order))
@@ -64,8 +72,32 @@ def check(name, doc, case):
         require(doc["registration"] is None, "unknown denominator")
 
 
+def check_export(binary, directory):
+    result = subprocess.run(
+        [binary.resolve(strict=True), "analyze", directory, "--format", "json"],
+        capture_output=True, encoding="utf-8", timeout=180,
+    )
+    require(result.returncode == 3 and not result.stderr,
+            f"expected exit 3 without a manifest, got {result.returncode}: {result.stderr[:240]}")
+    doc = json.loads(result.stdout)
+    require(doc["status"] == "partial" and doc["registration"] is None, "missing manifest")
+    compare_model(directory, doc)
+    print("REFERENCE OK", json.dumps({key: doc[key] for key in (
+        "counts", "mean_track_length", "error_px"
+    )}))
+
+
 def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--model-dir", type=Path, help="Check an existing COLMAP TXT directory")
+    cli.add_argument("--binary", type=Path, help="Native executable to run with --model-dir")
+    args = cli.parse_args()
+    if bool(args.model_dir) != bool(args.binary):
+        cli.error("--model-dir and --binary must be supplied together")
     print("PyCOLMAP", pycolmap.__version__)
+    if args.model_dir:
+        check_export(args.binary, args.model_dir)
+        return
     cases = json.loads((ROOT/"cases.json").read_text(encoding="utf-8"))
     for case in cases:
         doc = json.loads((ROOT/case["expected"]).read_text(encoding="utf-8"))

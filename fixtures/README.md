@@ -15,7 +15,7 @@
 
 ## 用例索引
 
-[cases.json](../cases.json) 记录目标 `analyze` 命令的参数和退出码，[expected](../expected/) 保存相应的预期字段。这些文件用于定义行为，尚未实现的功能也有对应预期。
+[cases.json](../cases.json) 记录每次执行 `analyze` 的参数和退出码，[expected](../expected/) 保存需要逐项比对的 JSON 字段。
 
 | 编号 | 需要检查的行为 |
 | --- | --- |
@@ -29,7 +29,7 @@
 | T09 | 故意在清单第 2 行重复第一项 |
 | T10 | 将最小告警长度改为 4，仍保留长度为 3 的缺口 |
 
-在仓库根目录运行 `python tools/verify_cli.py --data-only` 可检查文件、参数引用和预期状态。此模式不会启动 MoonBit 程序。
+在仓库根目录运行 `python tools/build_cli.py`，然后运行 `python tools/verify_cli.py --binary dist/colmap-audit`。Windows 请在程序路径末尾加 `.exe`。脚本会启动程序 10 次，分别核对退出码、输出流和 JSON 内容。`--data-only` 只检查样例是否齐全。
 
 ## 可选的独立复核
 
@@ -52,3 +52,23 @@ python3 -m venv .reference-env
 ```
 
 正常结果有 8 行 `REFERENCE OK` 和 2 行 `FAULT INJECTION OK`。
+
+### 用自己的 TXT 模型复核
+
+先用 `python tools/build_cli.py` 构建本机程序。下面的命令让 PyCOLMAP 和 ColmapAudit 分别读同一个目录，核对相机数、图像数、每张图的观测数、三维点数、总观测数、平均轨迹长度和误差统计。用你自己的模型目录替换 `fixtures/gap` 即可。这里只读模型，不传采集清单，因而不会验证注册率。
+
+```powershell
+.\.reference-env\Scripts\python.exe tools/check_reference.py --binary dist/colmap-audit.exe --model-dir fixtures/gap
+```
+
+```sh
+.reference-env/bin/python tools/check_reference.py --binary dist/colmap-audit --model-dir fixtures/gap
+```
+
+我用 [COLMAP 数据集页面](https://colmap.github.io/datasets.html)列出的 South Building 模型做过一次复核。数据由 Christopher Zach 提供，取自 [COLMAP 3.11.1 的下载包](https://github.com/colmap/colmap/releases/download/3.11.1/south-building.zip)。两个程序读出的 128 张图像逐张对得上。下表只记录这次运行的统计，仓库不包含原始数据。
+
+| 相机 | 注册图像 | 三维点 | 有效观测 | 平均轨迹长度 | 点级均值 | P95 | 未估计 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 128 | 61,514 | 326,515 | 5.307979 | 0.497032 px | 1.101790 px | 0 |
+
+这个模型里有 1,471 个三维点在同一张图里对应多个不同特征。以点 30785 为例，图像 124 的特征 1962 和 7693 都指向它。默认按图像 ID 和特征索引成对检查，两个位置可以同时保留。加上 `--strict-tracks` 后，每个点在同一张图里只能出现一次，因而这份模型会触发 `DUPLICATE_TRACK`。
