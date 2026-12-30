@@ -76,3 +76,52 @@ test "text rounds typical readings only, leaving JSON at full precision" {
   }).unwrap()
   assert_true(tiny.render_text().contains("mean 0.0001 px"))
 }
+
+///|
+test "mixed findings retain both short and long runs and list outside images" {
+  let model = example_model()
+  let report = @colmap_audit.analyze(
+    { ..model, points3d: "101 0 0 5 0 0 0 -1 7 0 11 1", },
+    manifest="before.jpg\na.jpg\nb.jpg\nc.jpg\nd.jpg",
+  ).unwrap()
+  assert_eq(report.findings, [
+    "UNESTIMATED_ERROR", "OUTSIDE_MANIFEST", "LONG_GAP",
+  ])
+  assert_eq(report.status.exit_code(), 1)
+  assert_true(report.render_json().contains("\"status\":\"review\""))
+  let text = report.render_text()
+  assert_true(text.contains("Matched 1/5 (20.0%)"))
+  assert_true(text.contains("Missing 1: before.jpg"))
+  assert_true(text.contains("Missing 3-5: b.jpg .. d.jpg"))
+  assert_true(text.contains("Outside manifest: e.jpg"))
+  assert_true(text.contains("Point error: mean n/a, P95 n/a, unset 1"))
+  let ok = @colmap_audit.analyze(model, manifest="e.jpg\na.jpg").unwrap()
+  assert_eq(ok.status.exit_code(), 0)
+}
+
+///|
+test "a file-level error differs from a bad manifest path on a physical line" {
+  let model = example_model()
+  guard @colmap_audit.analyze(model, manifest="", manifest_name="src/list.txt")
+    is Err(empty) else {
+    fail("accepted empty list")
+  }
+  assert_true(empty.render_text().has_prefix("list.txt: EMPTY_MANIFEST"))
+  guard @colmap_audit.analyze(model, manifest="a.jpg\n\n../e.jpg") is Err(bad) else {
+    fail("accepted parent path")
+  }
+  assert_true(bad.render_text().has_prefix("manifest.txt:3: BAD_NAME"))
+}
+
+///|
+test "a swapped association reports exact point IDs even above 2^53" {
+  let model : @colmap_audit.ModelText = {
+    cameras: "1 PINHOLE 32 32 5 5 16 16",
+    images: "7 1 0 0 0 0 0 0 1 a.jpg\n0 0 9007199254740992 1 1 9007199254740993",
+    points3d: "9007199254740992 0 0 1 0 0 0 0.5 7 1\n9007199254740993 1 0 1 0 0 0 0.5 7 0",
+  }
+  guard @colmap_audit.analyze(model) is Err(d) else { fail("swapped points") }
+  assert_eq(d.code, "TRACK_MISMATCH")
+  assert_true(d.message.contains("9007199254740992"))
+  assert_true(d.message.contains("9007199254740993"))
+}
