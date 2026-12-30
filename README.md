@@ -4,7 +4,7 @@
 
 跑完 COLMAP，8 张图里注册了 5 张。剩下的 3 张恰好是转过墙角的那一段，还是分散在整条路上？
 
-ColmapAudit 用拍摄清单对照稀疏模型，列出没注册的照片、起止位置和文件名。它也会逐条核对图像特征和三维点轨迹，发现索引错位时给出文件名和行号。库和命令行都用 MoonBit 实现。
+ColmapAudit 用拍摄清单对照稀疏模型，列出没注册的照片、起止位置和文件名。它也会逐条核对图像特征和三维点轨迹，发现索引错位时给出文件名和行号。分析、匹配点处理和报告生成用 MoonBit 实现。命令行通过一个小型 C 接口读取可选的 SQLite 数据库。
 
 ![ColmapAudit 离线报告，8 张图匹配 5 张，第 3 到第 5 张连续缺失](docs/report.png)
 
@@ -134,6 +134,31 @@ python3 tools/build_cli.py
 
 报告可在浏览器里离线打开。短清单逐张显示，超过 20 张时按连续区间的长度绘制。点击表头排序，输入文件名或图像 ID 筛选。打印会列出所有图像。文件名会出现在报告中，分享前请确认这些名称可以公开。
 
+### 查看原图和匹配连线
+
+这项功能需要用当前源码重新构建命令行。Mooncakes 的 `0.1.0` 仍提供基础报告。下面假设 `images/`、`manifest.txt`、`database.db` 和导出的 `audit_txt/` 在当前目录中。仓库里的小样例只含模型文本和清单。
+
+```powershell
+python tools/build_cli.py
+.\dist\colmap-audit.exe analyze audit_txt --manifest manifest.txt --images images --database database.db --format html --output review.html
+```
+
+用浏览器打开本地 `review.html`。页面优先显示有匹配记录的未注册照片和相邻照片。点击色条、选择文件名或使用左右按钮切换。点击缩略图放大，按左右方向键翻页，按 Esc 返回。
+
+**怎么看彩线？** 一条线的两端是 COLMAP 在两张照片里找到的同一处细节，比如窗角。颜色只用来区分点对。把鼠标移到线上或圆点上，两端会同时高亮并显示局部放大图。点击可固定，再点一次或按 Esc 解除。线挨得太近时，可以直接点图下方的编号。取消勾选“显示连线”可以看清原图。
+
+- **只看原图**。省去 `--database` 即可。图片目录和清单共用同一层相对路径，例如清单中的 `walk/0003.jpg` 对应 `images/walk/0003.jpg`。没有清单时只能浏览主模型里已注册的照片，按图像 ID 排列。找不到的原图会显示占位提示，不影响注册统计。
+- **核对匹配**。程序按文件名关联数据库和模型，从 [COLMAP 数据库](https://colmap.github.io/database.html) 的 `two_view_geometries` 选出与当前照片通过几何验证的匹配点最多的一张可用原图。总数按完整记录计算，从中等间隔抽取最多 16 对，用 `keypoints` 的像素坐标连线。即使两张图有匹配点，重建也可能没有算出其中一张的相机位姿。请使用提取特征时的原图，尺寸不符时会隐藏连线。
+- **核对多个子模型**。假设同一次重建输出了三个模型，将它们分别导出成 TXT。可重复使用 `--also-model` 指定后两个目录。上方总览按清单中的相对路径去重，图例把重复照片计入最先出现的模型。下方的统计、缺口提醒和程序退出码都以第一个模型为准。
+
+```sh
+./dist/colmap-audit analyze txt-0 --also-model txt-1 --also-model txt-2 --manifest manifest.txt --images images --database database.db --format html --output combined.html
+```
+
+照片模式需要 `--format html` 和 `--output`。报告会保存相对路径和抽取的坐标，原图仍从本地目录读取。请把报告和照片放在同一磁盘，移动时保持相对位置。分享前先检查照片、路径和匹配数据。浏览照片需要启用 JavaScript，模型统计可以直接阅读。
+
+只有 `--database` 会加载系统 SQLite。Windows 使用系统的 `winsqlite3.dll`，Linux 使用 `libsqlite3.so.0`。程序以只读方式打开数据库，无需安装 PyCOLMAP。没有数据库时仍能预览 JPEG、PNG、WebP、AVIF、GIF 和 BMP 等浏览器支持的图片。
+
 ## 换成自己的模型
 
 `analyze` 每次读取同一个目录下的 `cameras.txt`、`images.txt` 和 `points3D.txt`。如果手上只有 `sparse/0` 下的二进制模型，先用 [COLMAP](https://colmap.github.io/format.html) 导出到一个新目录。
@@ -156,12 +181,12 @@ walk/0007.jpg
 
 - 没有采集清单时，直接运行 `./dist/colmap-audit analyze audit_txt --format json`。报告保留模型统计，`registration` 为 `null`。如果指定了空清单或文件不存在，程序会报错。
 - 只有两份文件名清单时，可以运行 `moon run cmd/main -- gaps fixtures/lists/all8.txt fixtures/lists/registered.txt`。第二份只列注册成功的路径，顺序任意，也可以为空。`gaps` 比对完成返回 `0`，输入有误返回 `2`。
-- 缺口只代表照片没出现在所选模型里。多航带拍摄建议分开核对，还要检查照片是否进了别的子模型。程序不打开原图，不执行重建，也不校验 `rigs.txt` 和 `frames.txt`。
+- 缺口只代表照片没出现在所选模型里。多航带拍摄建议分开核对，还要检查照片是否进了别的子模型。默认分析无需原图。程序不执行重建，也不校验 `rigs.txt` 和 `frames.txt`。
 
 ## 脚本如何处理结果
 
 ```text
-colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json|html] [--output FILE]
+colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json|html] [--output FILE] [--images DIR [--database FILE] [--also-model DIR]...]
 ```
 
 默认输出文本。脚本请直接调用编译好的程序，按退出码读取对应的输出流。加 `--format json` 后，该流只包含一份 JSON 文档。指定 `--output FILE` 时，正常报告改写到新文件，stdout 留空。分析失败时不会创建报告。创建文件失败会返回 `2` 和 `WRITE_FAILED`。HTML 模式下，错误以纯文本写入 stderr。
@@ -201,6 +226,7 @@ moon build --target native --deny-warn
 moon test --target native --deny-warn
 python3 tools/test_gaps_cli.py
 python3 tools/test_analyze_cli.py
+python3 tools/test_photos.py
 python3 tools/verify_cli.py --binary dist/colmap-audit
 python3 tools/test_package.py
 ```
@@ -210,7 +236,7 @@ Windows 上把 `python3` 换成 `python`，给 `--binary` 后的路径加上 `.e
 GitHub Actions 在 Ubuntu 和 Windows 上跑同一套检查。另有两个可单独运行的工具。
 
 - [性能测试](fixtures/README.md#性能复测)记录了 128 张图像、326,515 次观测的 South Building 实测。在这台 Windows 测试机上，生成 HTML 的 5 次中位耗时为 1.94 秒，峰值工作集约 145 MiB。
-- [浏览器检查](tools/check_browser.py)在离线浏览器里打开合成样例，检查手机和桌面宽度、筛选、排序、打印和文件名转义。需要额外安装 Python 的 `playwright` 包。下面的命令使用已安装的 Chrome，将新截图写到 `dist` 目录。也可以将 `chrome` 换成 `msedge`。
+- [浏览器检查](tools/check_browser.py)在离线浏览器里打开合成样例，检查手机和桌面宽度、筛选、排序、打印、文件名转义、原图翻页和匹配点坐标。需要额外安装 Python 的 `playwright` 包。下面的命令使用已安装的 Chrome，将新截图写到 `dist` 目录。也可以将 `chrome` 换成 `msedge`。
 
 ```powershell
 python -m pip install playwright
