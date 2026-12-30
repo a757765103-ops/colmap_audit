@@ -65,3 +65,31 @@ test "long lists have one proportional band per run even below the threshold" {
   assert_true(html.contains("class=\"short\""))
   assert_false(html.contains("class=\"flag\""))
 }
+
+///|
+test "photo data cannot close its script or change the normal offline report" {
+  let report = @colmap_audit.analyze(example_model()).unwrap()
+  let normal = report.render_html()
+  let html = report.render_photo_html({
+    folder: "images",
+    model_count: 1,
+    database: false,
+    photos: [
+      {
+        name: "</script><img src=x onerror='bad()'>.jpg",
+        available: false,
+        models: [],
+        size: None,
+        keypoints: None,
+        best: None,
+      },
+    ],
+  })
+  assert_true(html.contains("img-src file:"))
+  assert_false(html.contains("</script><img"))
+  assert_false(html.contains("unsafe-eval"))
+  assert_true(html.contains("注册率未知"))
+  assert_false(normal.contains("photo-data"))
+  assert_false(normal.contains("img-src"))
+  assert_eq(normal, report.render_html())
+}

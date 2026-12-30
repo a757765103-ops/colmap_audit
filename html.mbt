@@ -227,13 +227,28 @@ fn Report::metrics_panel(self : Report, out : StringBuilder) -> Unit {
 /// A self-contained report. A browser can display all results without
 /// JavaScript. The static script only adds sorting, filtering and printing.
 pub fn Report::render_html(self : Report) -> String {
+  self.document(None)
+}
+
+///|
+/// Render an offline report with a local image gallery. The primary audit,
+/// its status and its per-image statistics are unchanged by other models.
+pub fn Report::render_photo_html(self : Report, review : PhotoReview) -> String {
+  self.document(Some(review))
+}
+
+///|
+fn Report::document(self : Report, review : PhotoReview?) -> String {
   let (kind, status) = match self.status {
     Review => ("review", "需要复查")
     NoHit => ("ok", "未触发规则")
     Partial => ("partial", "仅模型统计")
   }
   let out = StringBuilder()
-  out.write_string(HTML_HEAD)
+  match review {
+    None => out.write_string(HTML_HEAD)
+    Some(_) => out.write_string(photo_head())
+  }
   let printer = html_icon("M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6ZM17 11.5h1")
   let rule = if self.strict_tracks {
     "严格轨迹检查"
@@ -244,7 +259,23 @@ pub fn Report::render_html(self : Report) -> String {
     (
       $|<header><div class="wrap row"><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#147f74" d="M18 1 34 10 18 19 2 10Z"/><path fill="#0d5755" d="M2 13 16.5 21V35L2 26.5Z"/><path fill="#25ac93" d="M19.5 21 34 13v13.5L19.5 35Z"/></svg>ColmapAudit</div>
       $|<button id="print" class="interactive">\{printer}打印报告</button></div></header>
-      $|<main class="wrap"><div class="title"><h1>稀疏重建质量报告</h1><span class="badge \{kind}">\{status}</span>
+      $|<main class="wrap">
+    ),
+  )
+  let title = match review {
+    Some(data) => {
+      data.panel(out, self.registration is Some(_))
+      if data.model_count > 1 {
+        "主模型质量报告"
+      } else {
+        "稀疏重建质量报告"
+      }
+    }
+    None => "稀疏重建质量报告"
+  }
+  out.write_string(
+    (
+      $|<div class="title"><h1>\{title}</h1><span class="badge \{kind}">\{status}</span>
       $|<div class="rules"><span>\{self.counts.cameras} 台相机</span><span>连续缺失 ≥ \{self.min_gap} 张提醒</span><span>\{rule}</span></div></div>
     ),
   )
