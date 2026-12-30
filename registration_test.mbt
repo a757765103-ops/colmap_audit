@@ -44,3 +44,19 @@ test "duplicates in the registered list are errors too" {
   let manifest = @colmap_audit.parse_manifest("a\nb").unwrap()
   assert_eq(manifest.check_registration("a\n\n./a"), Err(DuplicateName(3)))
 }
+
+///|
+test "only the capture order determines adjacency across nonconsecutive frame names" {
+  let seen = "run/8.jpg\n./run\\2.jpg"
+  let first = @colmap_audit.parse_manifest(
+    "run/2.jpg\nrun/4.jpg\nrun/6.jpg\nrun/8.jpg",
+  ).unwrap()
+  let second = @colmap_audit.parse_manifest(
+    "run/4.jpg\nrun/2.jpg\nrun/6.jpg\nrun/8.jpg",
+  ).unwrap()
+  let a = first.check_registration(seen).unwrap()
+  let b = second.check_registration(seen).unwrap()
+  assert_eq(a.rate, b.rate)
+  assert_eq(a.missing_runs.map(run => run.length), [2])
+  assert_eq(b.missing_runs.map(run => run.length), [1, 1])
+}

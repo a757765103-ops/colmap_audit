@@ -31,6 +31,15 @@ pub fn Manifest::check_registration(
     Ok(names) => names
     Err(problem) => return Err(problem)
   }
+  Ok(self.compare_names(names))
+}
+
+///|
+/// Compare already-normalized, distinct names without re-parsing a model.
+fn Manifest::compare_names(
+  self : Manifest,
+  names : Array[String],
+) -> Registration {
   let remaining = @set.Set(names)
   let listed = self.names.length()
   let gaps = []
@@ -57,11 +66,11 @@ pub fn Manifest::check_registration(
   let extra = remaining.to_array()
   extra.sort()
   let matched = names.length() - extra.length()
-  Ok({
+  {
     listed,
     matched,
     rate: matched.to_double() / listed.to_double(),
     missing_runs: ReadOnlyArray::from_array(gaps),
     extra: ReadOnlyArray::from_array(extra),
-  })
+  }
 }

@@ -37,24 +37,31 @@ fn read_names(text : String) -> Result[Array[String], ManifestError] {
     if entry.is_empty() {
       continue
     }
-    let path = entry.replace_all(old="\\", new="/")
-    let name = path.strip_prefix("./").unwrap_or(path)
-    if name.is_empty() ||
-      name.contains_char('\u{0}') ||
-      (name is [drive, ':', ..] && drive.is_ascii_alphabetic()) {
+    guard normalize_name(entry) is Some(normalized) else {
       return Err(BadName(line))
     }
-    // Reject ambiguous paths instead of silently merging different captures.
-    for part in name.split("/") {
-      if part is ("" | "." | "..") {
-        return Err(BadName(line))
-      }
-    }
-    let normalized = name.to_owned()
     if !seen.insert_and_check(normalized) {
       return Err(DuplicateName(line))
     }
     names.push(normalized)
   }
   Ok(names)
+}
+
+///|
+/// Both the capture list and COLMAP must use the same relative path rules.
+fn normalize_name(entry : StringView) -> String? {
+  let path = entry.replace_all(old="\\", new="/")
+  let name = path.strip_prefix("./").unwrap_or(path)
+  if name.is_empty() ||
+    name.contains_char('\u{0}') ||
+    (name is [drive, ':', ..] && drive.is_ascii_alphabetic()) {
+    return None
+  }
+  for part in name.split("/") {
+    if part is ("" | "." | "..") {
+      return None
+    }
+  }
+  Some(name.to_owned())
 }
