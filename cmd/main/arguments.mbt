@@ -2,7 +2,7 @@
 const HELP =
   #|ColmapAudit
   #|
-  #|Usage: colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json]
+  #|Usage: colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json|html] [--output FILE]
   #|       colmap-audit gaps MANIFEST REGISTERED
   #|       colmap-audit --help
   #|
@@ -10,11 +10,20 @@ const HELP =
   #|--manifest  UTF-8 image paths, one per line in capture order (optional)
   #|--min-gap   Review a missing run of K or more images (positive integer, default 3)
   #|--strict-tracks  Require at most one feature per image for each 3D point
-  #|--format    Human-readable text (default) or one JSON document
+  #|--format    Human-readable text (default), JSON or a standalone HTML report
+  #|--output    Create a new report file instead of writing to stdout (no overwrite)
   #|Exit codes: 0 no findings, 1 review, 2 input error, 3 no manifest.
   #|
   #|gaps compares two UTF-8 lists of paths. REGISTERED may be in any order.
   #|Exit codes: 0 completed comparison, 2 invalid arguments or input.
+
+///|
+#derive(Eq, Debug)
+enum Format {
+  Text
+  Json
+  Html
+}
 
 ///|
 #derive(Eq, Debug)
@@ -23,7 +32,8 @@ struct Options {
   manifest : String?
   min_gap : Int32
   strict_tracks : Bool
-  json : Bool
+  format : Format
+  output : String?
 }
 
 ///|
@@ -56,7 +66,8 @@ fn parse_options(
 ) -> Result[Command, String] {
   let mut manifest = None
   let mut min_gap = None
-  let mut json = None
+  let mut format = None
+  let mut output = None
   let mut strict_tracks = false
   let mut i = 0
   while i < args.length() {
@@ -94,11 +105,19 @@ fn parse_options(
         min_gap = Some(k)
       }
       "--format" => {
-        guard json is None else { return Err("Repeated --format.") }
-        guard value == "text" || value == "json" else {
-          return Err("--format expects text or json.")
-        }
-        json = Some(value == "json")
+        guard format is None else { return Err("Repeated --format.") }
+        format = Some(
+          match value {
+            "text" => Text
+            "json" => Json
+            "html" => Html
+            _ => return Err("--format expects text, json or html.")
+          },
+        )
+      }
+      "--output" => {
+        guard output is None else { return Err("Repeated --output.") }
+        output = Some(value)
       }
       _ => return Err("Unknown option \{flag}. See --help.")
     }
@@ -109,7 +128,8 @@ fn parse_options(
       manifest,
       min_gap: min_gap.unwrap_or(3),
       strict_tracks,
-      json: json.unwrap_or(false),
+      format: format.unwrap_or(Text),
+      output,
     }),
   )
 }

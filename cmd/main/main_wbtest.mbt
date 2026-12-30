@@ -31,7 +31,8 @@ test "analysis accepts unordered flags, positive thresholds and optional manifes
         directory: "model",
         manifest: None,
         min_gap: 3,
-        json: false,
+        format: Text,
+        output: None,
         strict_tracks: false,
       }),
     ),
@@ -47,7 +48,8 @@ test "analysis accepts unordered flags, positive thresholds and optional manifes
         manifest: Some("c.txt"),
         min_gap: 4,
         strict_tracks: true,
-        json: true,
+        format: Json,
+        output: None,
       }),
     ),
   )
@@ -67,6 +69,8 @@ test "analysis rejects invalid and duplicate values, respecting an error format"
       ["analyze", "m", "--min-gap", "2147483648"],
       ["analyze", "m", "--min-gap", "3.5"],
       ["analyze", "m", "--format", "xml"],
+      ["analyze", "m", "--output"],
+      ["analyze", "m", "--output", "a", "--output", "b"],
       ["analyze", "m", "--extra", "x"],
       ["analyze", "m", "--manifest", "a", "--manifest", "b"],
       ["analyze", "m", "--min-gap", "1", "--min-gap", "2"],
@@ -76,4 +80,17 @@ test "analysis rejects invalid and duplicate values, respecting an error format"
   }
   assert_true(wants_json(["analyze", "m", "--manifest", "--format", "json"]))
   assert_false(wants_json(["analyze", "m", "--format", "text"]))
+}
+
+///|
+test "HTML output can be directed to a path containing spaces" {
+  guard parse_args([
+      "analyze", "model", "--output", "my report.html", "--format", "html",
+    ])
+    is Ok(Analyze(opts)) else {
+    fail("rejected HTML report")
+  }
+  assert_eq(opts.format, Html)
+  assert_eq(opts.output, Some("my report.html"))
+  assert_false(wants_json(["analyze", "model", "--format", "html"]))
 }

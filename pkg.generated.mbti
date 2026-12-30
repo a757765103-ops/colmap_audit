@@ -108,6 +108,7 @@ pub struct Report {
   registration : Registration?
   findings : ReadOnlyArray[String]
 }
+pub fn Report::render_html(Self) -> String
 pub fn Report::render_json(Self) -> String
 pub fn Report::render_text(Self) -> String
 pub impl @json.ToJson for Report

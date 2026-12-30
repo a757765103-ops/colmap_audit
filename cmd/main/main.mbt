@@ -60,14 +60,30 @@ async fn main {
       }
     Ok(Analyze(options)) =>
       match run_analysis(options) {
-        Err(d) => emit_error(d, options.json)
+        Err(d) => emit_error(d, options.format == Json)
         Ok(report) => {
-          let text = if options.json {
-            report.render_json()
-          } else {
-            report.render_text()
+          let text = match options.format {
+            Text => report.render_text()
+            Json => report.render_json()
+            Html => report.render_html()
           }
-          @stdio.stdout.text.write(text + "\n")
+          match options.output {
+            None => @stdio.stdout.text.write(text + "\n")
+            Some(path) =>
+              // Exclusive creation also protects input files and symlink targets.
+              @fs.write_text(path, text + "\n", create_mode=CreateNew) catch {
+                _ =>
+                  emit_error(
+                    {
+                      code: "WRITE_FAILED",
+                      file: Some(@path.Path(path).basename().to_owned()),
+                      line: None,
+                      message: "Cannot create report. Use a new file in an existing writable directory.",
+                    },
+                    options.format == Json,
+                  )
+              }
+          }
           @env.exit(report.status.exit_code())
         }
       }

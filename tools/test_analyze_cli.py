@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Exercise a real native executable on file, process and serialization boundaries."""
+import base64
+import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -41,6 +44,46 @@ class AnalyzeCLI(unittest.TestCase):
                 obj = self.diagnostic("fixtures/gap", *flags)
                 self.assertEqual(obj["code"], "BAD_ARGS")
                 self.assertIsNone(obj["line"])
+
+    def test_standalone_html_preserves_status_and_limits_scripts(self):
+        args = ("fixtures/gap", "--format", "html")
+        html = self.run_analysis(*args, "--manifest", "fixtures/lists/all8.txt", code=1)
+        self.assertTrue(html.startswith("<!doctype html>"))
+        self.assertIn("62.5%", html)
+        self.assertIn("walk/0003.jpg", html)
+        self.assertIn("walk/0005.jpg", html)
+        self.assertEqual(html.count('class="miss"'), 3)
+        self.assertIn("default-src 'none'", html)
+        scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+        self.assertEqual(len(scripts), 1)
+        digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode()
+        self.assertIn(f"script-src 'sha256-{digest}'", html)
+        self.assertNotRegex(html, r"\s(src|href)=")
+        partial = self.run_analysis(*args, code=3)
+        self.assertIn("注册率未知", partial)
+        self.assertEqual(scripts, re.findall(r"<script>(.*?)</script>", partial, re.S))
+        self.assertIn("100.0%", self.run_analysis(
+            *args, "--manifest", "fixtures/lists/registered.txt", code=0))
+
+    def test_new_report_only_after_validation_and_never_overwrite(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "检查 1.html"
+            flags = ("--output", dest, "--format", "html")
+            error = self.run_analysis("fixtures/broken_track", *flags, code=2)
+            self.assertIn("TRACK_MISMATCH", error)
+            self.assertFalse(dest.exists())
+            args = ("fixtures/gap", "--manifest", "fixtures/lists/all8.txt")
+            self.assertEqual(self.run_analysis(*args, *flags, code=1), "")
+            saved = dest.read_bytes()
+            self.assertEqual(saved.decode(), self.run_analysis(*args, "--format", "html", code=1))
+            diagnostic = self.diagnostic("fixtures/gap", "--output", dest)
+            self.assertEqual(diagnostic["code"], "WRITE_FAILED")
+            self.assertEqual(diagnostic["file"], dest.name)
+            self.assertEqual(saved, dest.read_bytes())
+            target = Path(folder) / "output.json"
+            self.assertEqual(self.run_analysis("fixtures/gap", "--format", "json",
+                                               "--output", target, code=3), "")
+            self.assertEqual(json.loads(target.read_bytes())["status"], "partial")
 
     def test_text_reports_and_exit_codes(self):
         args = ("fixtures/gap", "--manifest", "fixtures/lists/all8.txt")
