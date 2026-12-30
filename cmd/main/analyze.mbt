@@ -54,13 +54,24 @@ async fn run_analysis(
   }
   let text : @audit.ModelText = { cameras, images, points3d, }
   match opts.manifest {
-    None => @audit.analyze(text, min_gap=opts.min_gap)
+    None =>
+      @audit.analyze(
+        text,
+        min_gap=opts.min_gap,
+        strict_tracks=opts.strict_tracks,
+      )
     Some(path) => {
       let name = @path.Path(path).basename().to_owned()
       let manifest = @fs.read_text(path) catch {
         _ => return Err(unreadable(name))
       }
-      @audit.analyze(text, manifest~, manifest_name=name, min_gap=opts.min_gap)
+      @audit.analyze(
+        text,
+        manifest~,
+        manifest_name=name,
+        min_gap=opts.min_gap,
+        strict_tracks=opts.strict_tracks,
+      )
     }
   }
 }

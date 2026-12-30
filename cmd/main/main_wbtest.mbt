@@ -27,18 +27,26 @@ test "analysis accepts unordered flags, positive thresholds and optional manifes
   assert_eq(
     parse_args(["analyze", "model"]),
     Ok(
-      Analyze({ directory: "model", manifest: None, min_gap: 3, json: false, }),
+      Analyze({
+        directory: "model",
+        manifest: None,
+        min_gap: 3,
+        json: false,
+        strict_tracks: false,
+      }),
     ),
   )
   assert_eq(
     parse_args([
-      "analyze", "a b", "--format", "json", "--min-gap", "4", "--manifest", "c.txt",
+      "analyze", "a b", "--format", "json", "--strict-tracks", "--min-gap", "4",
+      "--manifest", "c.txt",
     ]),
     Ok(
       Analyze({
         directory: "a b",
         manifest: Some("c.txt"),
         min_gap: 4,
+        strict_tracks: true,
         json: true,
       }),
     ),
@@ -55,6 +63,7 @@ test "analysis rejects invalid and duplicate values, respecting an error format"
       ["analyze", "model", "--manifest"],
       ["analyze", "m", "--min-gap", "-1"],
       ["analyze", "m", "--min-gap", "0"],
+      ["analyze", "m", "--strict-tracks", "--strict-tracks"],
       ["analyze", "m", "--min-gap", "2147483648"],
       ["analyze", "m", "--min-gap", "3.5"],
       ["analyze", "m", "--format", "xml"],

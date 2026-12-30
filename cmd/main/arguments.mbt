@@ -2,13 +2,14 @@
 const HELP =
   #|ColmapAudit
   #|
-  #|Usage: colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--format text|json]
+  #|Usage: colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json]
   #|       colmap-audit gaps MANIFEST REGISTERED
   #|       colmap-audit --help
   #|
   #|analyze reads cameras.txt, images.txt and points3D.txt from a single model.
   #|--manifest  UTF-8 image paths, one per line in capture order (optional)
   #|--min-gap   Review a missing run of K or more images (positive integer, default 3)
+  #|--strict-tracks  Require at most one feature per image for each 3D point
   #|--format    Human-readable text (default) or one JSON document
   #|Exit codes: 0 no findings, 1 review, 2 input error, 3 no manifest.
   #|
@@ -21,6 +22,7 @@ struct Options {
   directory : String
   manifest : String?
   min_gap : Int32
+  strict_tracks : Bool
   json : Bool
 }
 
@@ -55,14 +57,25 @@ fn parse_options(
   let mut manifest = None
   let mut min_gap = None
   let mut json = None
-  for i = 0; i < args.length(); i = i + 2 {
+  let mut strict_tracks = false
+  let mut i = 0
+  while i < args.length() {
     let flag = args[i]
+    if flag == "--strict-tracks" {
+      if strict_tracks {
+        return Err("Repeated --strict-tracks.")
+      }
+      strict_tracks = true
+      i += 1
+      continue
+    }
     guard i + 1 < args.length() &&
       !args[i + 1].is_empty() &&
       !args[i + 1].has_prefix("--") else {
       return Err("Expected a value for \{flag}. See --help.")
     }
     let value = args[i + 1]
+    i += 2
     match flag {
       "--manifest" => {
         guard manifest is None else { return Err("Repeated --manifest.") }
@@ -95,6 +108,7 @@ fn parse_options(
       directory,
       manifest,
       min_gap: min_gap.unwrap_or(3),
+      strict_tracks,
       json: json.unwrap_or(false),
     }),
   )

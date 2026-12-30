@@ -128,6 +128,29 @@ class AnalyzeCLI(unittest.TestCase):
             self.assertIsNone(obj["error_px"]["mean"])
             self.assertEqual(obj["images"][1]["observations"], 0)
 
+    def test_distinct_features_and_reused_observations(self):
+        with tempfile.TemporaryDirectory() as folder:
+            model = Path(folder)
+            (model / "cameras.txt").write_bytes(b"1 PINHOLE 32 32 5 5 16 16\n")
+            (model / "images.txt").write_bytes(
+                b"2 1 0 0 0 0 0 0 1 a.jpg\n1 1 17 2 2 17\n"
+            )
+            points = model / "points3D.txt"
+            prefix = b"17 0 0 2 0 0 0 0.25 2 0 "
+            points.write_bytes(prefix + b"2 1\n")
+            report = json.loads(self.run_analysis(model, "--format", "json", code=3))
+            self.assertFalse(report["rules"]["strict_tracks"])
+            self.assertEqual(report["counts"]["observations"], 2)
+            self.assertEqual(report["mean_track_length"], 2)
+            strict = self.diagnostic(model, "--strict-tracks")
+            self.assertEqual((strict["code"], strict["file"], strict["line"]),
+                             ("DUPLICATE_TRACK", "points3D.txt", 1))
+
+            points.write_bytes(prefix + b"2 0\n")
+            for flags in [(), ("--strict-tracks",)]:
+                with self.subTest(flags=flags):
+                    self.assertEqual(self.diagnostic(model, *flags)["code"], "DUPLICATE_TRACK")
+
 
 if __name__ == "__main__":
     unittest.main()

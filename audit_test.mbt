@@ -102,3 +102,24 @@ test "point mean and nearest rank p95 exclude unset errors and include zero" {
   assert_eq(r.error_px.p95, Some(18.0))
   assert_eq(r.findings, ["NO_IMAGES", "UNESTIMATED_ERROR", "LONG_GAP"])
 }
+
+///|
+test "distinct features in one image can share a 3D point, but cannot be claimed twice" {
+  let m : @colmap_audit.ModelText = {
+    cameras: "1 SIMPLE_PINHOLE 20 20 10 10 10",
+    images: "9 1 0 0 0 0 0 0 1 first.jpg\n0 0 4 1 1 4\n10 1 0 0 0 0 0 0 1 last.jpg\n0 0 4",
+    points3d: "4 0 0 1 0 0 0 0.2 9 0 10 0 9 1",
+  }
+  let r = @colmap_audit.analyze(m).unwrap()
+  assert_eq(r.counts.observations, 3)
+  assert_eq(r.mean_track_length, Some(3.0))
+  guard @colmap_audit.analyze(m, strict_tracks=true) is Err(strict) else {
+    fail("strict policy not applied")
+  }
+  assert_eq(strict.code, "DUPLICATE_TRACK")
+  let duplicate = { ..m, points3d: m.points3d + " 9 0", }
+  guard @colmap_audit.analyze(duplicate) is Err(d) else {
+    fail("duplicate pair")
+  }
+  assert_eq(d.code, "DUPLICATE_TRACK")
+}

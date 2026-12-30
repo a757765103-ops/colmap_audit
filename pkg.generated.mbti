@@ -7,7 +7,7 @@ import {
 }
 
 // Values
-pub fn analyze(ModelText, manifest? : String, manifest_name? : String, min_gap? : Int32) -> Result[Report, Diagnostic]
+pub fn analyze(ModelText, manifest? : String, manifest_name? : String, min_gap? : Int32, strict_tracks? : Bool) -> Result[Report, Diagnostic]
 
 pub fn parse_manifest(String) -> Result[Manifest, ManifestError]
 
@@ -100,6 +100,7 @@ pub fn Registration::render_text(Self) -> String
 pub struct Report {
   status : AuditStatus
   min_gap : Int32
+  strict_tracks : Bool
   counts : Counts
   mean_track_length : Double?
   error_px : ErrorMetrics

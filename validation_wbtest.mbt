@@ -26,7 +26,7 @@ test "cross-reference errors point at the side of the broken link" {
         images: header + obs,
         points3d: "# point\n" + points,
       })
-      model.validate()
+      model.validate(strict_tracks=true)
       None
     } catch {
       Invalid(d) => Some((d.code, d.file, d.line))

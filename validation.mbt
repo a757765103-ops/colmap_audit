@@ -30,7 +30,10 @@ fn Point::problem(
 ///|
 /// Prove a one-to-one correspondence between track entries and linked image
 /// features. Counts alone cannot catch an in-bounds but shifted feature index.
-fn Model::validate(self : Model) -> Unit raise InvalidInput {
+fn Model::validate(
+  self : Model,
+  strict_tracks~ : Bool = false,
+) -> Unit raise InvalidInput {
   for image in self.images.values() {
     guard self.cameras.contains(image.camera) else {
       raise image_problem(
@@ -41,8 +44,10 @@ fn Model::validate(self : Model) -> Unit raise InvalidInput {
     }
   }
   let claimed : @set.Set[(UInt32, UInt32)] = @set.Set([])
+  // South Building has multiple *distinct* features of the same point in
+  // one image. Track identity is the pair unless a stricter policy is wanted.
+  let last_point : Map[UInt32, UInt64] = Map([])
   for point in self.points.values() {
-    let seen = @set.Set([])
     for entry in point.track {
       let id = entry.image
       let k = entry.index
@@ -58,10 +63,10 @@ fn Model::validate(self : Model) -> Unit raise InvalidInput {
           "Point \{point.id} references image \{id} at index \{k}; feature count is \{image.features.length()}.",
         )
       }
-      guard seen.insert_and_check(id) && claimed.insert_and_check((id, k)) else {
+      guard claimed.insert_and_check((id, k)) else {
         raise point.problem(
           "DUPLICATE_TRACK",
-          "Repeated observation for point \{point.id} in image \{id} at index \{k}.",
+          "Image \{id} at index \{k} is already claimed (point \{point.id}).",
         )
       }
       let actual = image.features[k.reinterpret_as_int()]
@@ -71,6 +76,15 @@ fn Model::validate(self : Model) -> Unit raise InvalidInput {
           "TRACK_MISMATCH",
           "Point \{point.id} references image \{id} at index \{k}, which contains \{found}.",
         )
+      }
+      if strict_tracks {
+        guard last_point.get(id) != Some(point.id) else {
+          raise point.problem(
+            "DUPLICATE_TRACK",
+            "Strict mode: point \{point.id} has multiple features in image \{id} (index \{k}).",
+          )
+        }
+        last_point[id] = point.id
       }
     }
   }

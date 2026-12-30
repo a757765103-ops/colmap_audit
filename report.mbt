@@ -54,7 +54,7 @@ pub impl ToJson for Report with fn to_json(self) {
   {
     "schema_version": "1.0",
     "status": self.status.label(),
-    "rules": { "min_gap": self.min_gap },
+    "rules": { "min_gap": self.min_gap, "strict_tracks": self.strict_tracks },
     "counts": self.counts,
     "mean_track_length": nullable(self.mean_track_length),
     "error_px": self.error_px,

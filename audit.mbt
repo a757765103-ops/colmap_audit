@@ -15,6 +15,7 @@ pub(all) enum AuditStatus {
 pub struct Report {
   status : AuditStatus
   min_gap : Int32
+  strict_tracks : Bool
   counts : Counts
   mean_track_length : Double?
   error_px : ErrorMetrics
@@ -79,11 +80,13 @@ fn read_manifest(text : String, name : String) -> Manifest raise InvalidInput {
 /// Analyze one COLMAP text model without I/O. An omitted manifest leaves
 /// registration unknown; a present but empty manifest is a diagnostic.
 /// min_gap changes only the LONG_GAP finding, never the measured runs.
+/// strict_tracks optionally rejects distinct features in one image of a point.
 pub fn analyze(
   text : ModelText,
   manifest? : String,
   manifest_name~ : String = "manifest.txt",
   min_gap~ : Int32 = 3,
+  strict_tracks~ : Bool = false,
 ) -> Result[Report, Diagnostic] {
   guard min_gap > 0 else {
     return Err({
@@ -100,7 +103,7 @@ pub fn analyze(
       Some(data) =>
         Some(read_manifest(data, manifest_name.replace_all(old="\\", new="/")))
     }
-    model.validate()
+    model.validate(strict_tracks~)
     let images = model.image_summaries()
     let registration = captures.map(m => {
       m.compare_names(images.map(img => img.name))
@@ -133,6 +136,7 @@ pub fn analyze(
     Ok({
       status,
       min_gap,
+      strict_tracks,
       counts,
       mean_track_length,
       error_px,
