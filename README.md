@@ -1,105 +1,151 @@
 # ColmapAudit
 
-**在 COLMAP 重建之后，找出需要回看的那一段画面。**
+跑完 COLMAP，8 张图里注册了 5 张。剩下的 3 张恰好是转过墙角的那一段，还是分散在整条路上？
 
-ColmapAudit compares an ordered capture list with the images registered in a COLMAP model. Its MoonBit library and native CLI report missing runs and unexpected images.
+ColmapAudit 用拍摄清单对照稀疏模型，列出没注册的照片、起止位置和文件名。它也会逐条核对图像特征和三维点轨迹，发现索引错位时给出文件名和行号。库和命令行都用 MoonBit 实现。
 
-8 帧照片中有 5 帧注册成功，注册率都是 62.5%。如果连续漏掉转弯时的 3 帧，采集人员会想先回看这一段。若漏掉的是 3 个不同位置的单帧，复查范围就不同了。
+## 先跑一个例子
 
-| 合成样例 | 已注册的位置 | 未注册的位置 | 最长连续缺失 |
-| --- | --- | --- | --- |
-| [T02](expected/T02_gap.json) | 1、2、6、7、8 | **3～5** | 3 帧 |
-| [T03](expected/T03_scattered.json) | 1、3、5、7、8 | **2、4、6** | 1 帧 |
-
-**当前进度**　可从源码运行 `gaps` 命令，比对两份文件名清单。直接读取 COLMAP 模型、检查三维点轨迹和输出 JSON 属于后续计划。尚未发布到 Mooncakes。
-
-## 运行示例
-
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 和本机 C 编译器。Windows 可使用 Visual Studio 的 C++ 桌面开发工具，Linux 可使用 GCC。项目默认使用 Native 后端，CI 使用 `moonc 1.0.0-rc3+59b6157b9`。进入仓库根目录后即可运行，无需安装 COLMAP、Python 或下载照片。
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 和本机 C 编译器。Windows 可用 Visual Studio 的 C++ 桌面开发工具，Linux 可用 GCC。项目默认编译到 Native，CI 使用 `moonc 1.0.0-rc3+59b6157b9`。仓库自带小型文本模型，跑示例无需安装 COLMAP 或下载照片。
 
 ```sh
-moon run cmd/main -- gaps fixtures/lists/all8.txt fixtures/lists/registered.txt
+git clone https://github.com/a757765103-ops/colmap_audit.git
+cd colmap_audit
+moon run cmd/main -- analyze fixtures/scattered --manifest fixtures/lists/all8.txt
 ```
 
 ```text
-Matched 5/8 (62.5%)
-Missing 3-5: walk/0003.jpg .. walk/0005.jpg
-```
-
-保持采集清单不变，换成另一组已注册图像。
-
-```sh
-moon run cmd/main -- gaps fixtures/lists/all8.txt fixtures/lists/scattered.txt
-```
-
-```text
+ColmapAudit  NO_HIT
+Cameras: 1  Registered images: 5  3D points: 3  Observations: 7
+Mean track length: 2.333
+Point error: mean 0.75 px, P95 1.5 px, unset 0
 Matched 5/8 (62.5%)
 Missing 2: walk/0002.jpg
 Missing 4: walk/0004.jpg
 Missing 6: walk/0006.jpg
 ```
 
-## 使用自己的清单
+第 2、4、6 张没注册。默认连续缺 3 张才提醒复查，所以这里显示 `NO_HIT`。换成 [gap 模型](fixtures/gap/) 后，注册率和平均误差都一样，缺的却是第 3 到第 5 张。
 
-运行 `moon run cmd/main -- gaps MANIFEST REGISTERED`。两份文件都使用 UTF-8，每行写一个相对图像路径，例如 `walk/0003.jpg`。
+## 用可执行文件查看缺口
 
-| 参数 | 内容 | 顺序 |
-| --- | --- | --- |
-| `MANIFEST` | 实际送入重建的照片，至少一张 | 按采集顺序排列 |
-| `REGISTERED` | 在选定子模型中注册成功的图像名，可为空 | 顺序任意 |
+在仓库根目录运行 `python3 tools/build_cli.py`，得到 `dist/colmap-audit`。Windows 请用 `python tools/build_cli.py`，生成的文件是 `dist/colmap-audit.exe`。构建脚本只用 Python 3.9+ 标准库，编译好的程序可以单独运行。
 
-两份清单应使用相同的路径根。当前需要从模型导出或整理出纯文件名列表，不能直接把 `images.txt` 当作第二份清单。
+```sh
+./dist/colmap-audit analyze fixtures/gap --manifest fixtures/lists/all8.txt
+```
 
-- 工具忽略空行，去掉行首尾空白和开头的 `./`，将反斜杠转换为正斜杠，保留大小写、子目录和文件名内部的空格。路径重复或非法时会报告出错的文件角色和原始行号。
-- 缺口序号从 1 开始，按采集清单的有效条目计算。注册率等于两份清单的交集大小除以采集清单长度。额外图像单独列在 `Outside manifest` 中。
-- `gaps` 正常完成时退出码为 0，即使有缺口。参数或输入错误时退出码为 2，诊断写入标准错误。运行 `moon run cmd/main -- --help` 可查看帮助。
+报告末尾会出现下面三行，程序以 `1` 退出，表示有一段画面值得回看。
 
-缺口仅表示该名称没有出现在选定子模型中。复查时还需核对路径、筛选规则和其他子模型。多航带或多机位的素材建议分开比对。
+```text
+Matched 5/8 (62.5%)
+Missing 3-5: walk/0003.jpg .. walk/0005.jpg
+LONG_GAP: Review runs of 3 or more and check adjacent frames or other models.
+```
 
-## 从 MoonBit 调用
+加上 `--min-gap 4`，这段缺口仍会出现在 `registration.missing_runs`，只是不会触发 `LONG_GAP`。下面这条命令会输出一份 JSON，退出码为 `0`。
 
-在本模块的黑盒测试中可以直接使用 `@colmap_audit`。库只处理传入的文本，不读取磁盘。
+```sh
+./dist/colmap-audit analyze fixtures/gap --manifest fixtures/lists/all8.txt --min-gap 4 --format json
+```
+
+## 换成自己的模型
+
+`analyze` 每次读取同一个目录下的 `cameras.txt`、`images.txt` 和 `points3D.txt`。如果手上只有 `sparse/0` 下的二进制模型，先用 [COLMAP](https://colmap.github.io/format.html) 导出到一个新目录。
+
+```sh
+mkdir audit_txt
+colmap model_converter --input_path sparse/0 --output_path audit_txt --output_type TXT
+./dist/colmap-audit analyze audit_txt --manifest manifest.txt
+```
+
+`manifest.txt` 是本次送去重建的照片清单，用 UTF-8 保存。每行一个相对路径，按采集顺序排列，路径根与 `images.txt` 一致。例如视频每隔三帧抽一张，清单可以这样写。
+
+```text
+walk/0001.jpg
+walk/0004.jpg
+walk/0007.jpg
+```
+
+这三张照片在清单里相邻。工具按清单有效行从 1 开始编号，不会把跳过的文件编号算进缺口。清单会忽略空行，去掉首尾空白和开头的 `./`，将反斜杠转为正斜杠。路径区分大小写，保留子目录和名称内部的空格。重复路径、绝对路径和 `..` 会报错。
+
+- 没有采集清单时，直接运行 `./dist/colmap-audit analyze audit_txt --format json`。报告保留模型统计，`registration` 为 `null`。如果指定了空清单或文件不存在，程序会报错。
+- 只有两份文件名清单时，可以运行 `moon run cmd/main -- gaps fixtures/lists/all8.txt fixtures/lists/registered.txt`。第二份只列注册成功的路径，顺序任意，也可以为空。`gaps` 比对完成返回 `0`，输入有误返回 `2`。
+- 缺口只代表照片没出现在所选模型里。多航带拍摄建议分开核对，还要检查照片是否进了别的子模型。程序不打开原图，不执行重建，也不校验 `rigs.txt` 和 `frames.txt`。
+
+## 脚本如何处理结果
+
+```text
+colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks] [--format text|json]
+```
+
+默认输出文本。脚本请直接调用编译好的程序，按退出码读取对应的输出流。加 `--format json` 后，该流只包含一份 JSON 文档。
+
+| 退出码 | 状态 | 含义 | 输出 |
+| --- | --- | --- | --- |
+| 0 | `no_hit` | 有清单，未触发复查规则，仍可能有短缺口 | stdout |
+| 1 | `review` | 清单外图像、连续缺失、空模型或未估计误差等需要复查 | stdout |
+| 2 | `error` | 参数、文件格式或跨文件引用有误，只给诊断 | stderr |
+| 3 | `partial` | 模型可读，未提供采集清单，无法计算注册率 | stdout |
+
+[10 组用例](fixtures/README.md)列出了参数、预期字段和故障位置。读报告时注意以下几点。
+
+- `registration.rate` 是清单命中数除以清单长度。[T05](expected/T05_extra.json) 里清单上的 4 张都在模型里，第 5 张单列在 `extra`，注册率为 100%。
+- `images` 按图像 ID 数值升序列出名称和有效观测数，ID 用十进制字符串表示。`mean_track_length` 等于有效观测数除以三维点数。点云为空时这个值是 `null`。
+- `error_px` 直接使用三维点记录里的像素误差，每点权重相同。`-1` 只计入 `unset_count`。P95 取有效值升序排列后的第 `ceil(0.95 × n)` 项，没有可用值时均值和 P95 都是 `null`。
+- 检查轨迹时，未关联三维点的特征仍占一个位置。程序按图像 ID 和从 0 开始的特征索引核对双向引用，重复使用同一位置会报错。加 `--strict-tracks` 后，同一个三维点在一张图里最多只能关联一个特征。
+
+试试故意改错索引的 [T08](fixtures/broken_track/points3D.txt#L2)。观测总数没变，点 101 却指向了图像 11 里没有关联三维点的位置。
+
+```sh
+./dist/colmap-audit analyze fixtures/broken_track --format json
+```
+
+```json
+{"schema_version":"1.0","status":"error","code":"TRACK_MISMATCH","file":"points3D.txt","line":2,"message":"Point 101 references image 11 at index 0, which contains -1."}
+```
+
+## 在 MoonBit 里调用
+
+库接收文本内容，文件读写由调用方负责。下面是一个可以放进本模块黑盒测试的例子。图像 9 有两个特征，第一个未关联，第二个指向三维点 456。
 
 ```moonbit
-test "find the missing capture" {
-  let manifest = @colmap_audit.parse_manifest("a.jpg\nb.jpg\nc.jpg").unwrap()
-  let report = manifest.check_registration("c.jpg\na.jpg").unwrap()
-  assert_eq(report.matched, 2)
-  assert_eq(report.missing_runs[0].start_name, "b.jpg")
+///|
+test "locate a missing capture" {
+  let model : @colmap_audit.ModelText = {
+    cameras: "7 PINHOLE 4 4 2 2 2 2",
+    images: "9 1 0 0 0 0 0 0 7 a.jpg\n0 0 -1 1 1 456",
+    points3d: "456 0 0 2 1 2 3 0.5 9 1",
+  }
+  let report = @colmap_audit.analyze(
+    model, manifest="a.jpg\nb.jpg", min_gap=1,
+  ).unwrap()
+  assert_eq(report.counts.observations, 1)
+  let gap = report.registration.unwrap().missing_runs[0]
+  assert_eq(gap.start_name, "b.jpg")
+  assert_eq(report.status.exit_code(), 1)
 }
 ```
 
-## 验证
+处理外部输入时，匹配 `analyze` 返回的 `Ok(report)` 或 `Err(diagnostic)`。两者都提供 `render_text()` 和 `render_json()`。完整接口见 [pkg.generated.mbti](pkg.generated.mbti)。
+
+## 本地验证
 
 ```sh
 moon fmt --check
 moon check --target native --deny-warn
 moon build --target native --deny-warn
 moon test --target native --deny-warn
+python3 tools/test_gaps_cli.py
+python3 tools/test_analyze_cli.py
+python3 tools/verify_cli.py --binary dist/colmap-audit
+python3 tools/test_package.py
 ```
 
-以下两项检查需要 Python 3.9+，仅使用标准库。Windows 上可将 `python3` 换成 `python`。
-
-```sh
-python3 tools/test_gaps_cli.py -v
-python3 tools/verify_cli.py --data-only
-```
-
-第一项构建并运行原生命令行，核对示例结果、退出码和输出流。第二项检查 10 组模型样例与预期数据是否齐全。可选的 PyCOLMAP 独立复核方法见[样例说明](fixtures/README.md)。
-
-## 下一步
-
-首版计划支持单个 COLMAP 文本模型。手机视频抽帧和无人机航拍可以用它定位需要回看的区间，批量 3DGS 训练任务可以据此在训练前发现输入错误。
-
-1. 读取 `cameras.txt`、`images.txt`、`points3D.txt`，双向核对图像观测与三维点轨迹，定位到文件和行号。
-2. 统计有效观测、轨迹长度和点级重投影误差，允许设置连续缺失的告警阈值。
-3. 增加 `analyze` 命令、文本与 JSON 报告，以 [10 组场景](cases.json) 验证后发布 Mooncakes 包。
-
-首版范围不包括二进制模型、图像像素分析、重建或自动修复。
+Windows 上把 `python3` 换成 `python`，给 `--binary` 后的路径加上 `.exe`。`test_analyze_cli.py` 会构建原生程序。`test_package.py` 会检查本地归档，在另一个 MoonBit 模块里编译并运行上面的示例，无需发布。用 PyCOLMAP 独立复核的步骤和 South Building 的实测结果见[样例说明](fixtures/README.md)。
 
 ## 许可与参考
 
-本项目采用 [Apache-2.0](LICENSE)，核心逻辑用 MoonBit 实现。
+本项目采用 [Apache-2.0](LICENSE)。模型解析参考 [COLMAP](https://github.com/colmap/colmap)（BSD-3-Clause）的[文本格式说明](https://colmap.github.io/format.html)。[PyCOLMAP 4.2.1](https://pypi.org/project/pycolmap/4.2.1/)（BSD-3-Clause）只用于可选的独立验证。
 
-- [COLMAP](https://github.com/colmap/colmap)（BSD-3-Clause）的[文本格式说明](https://colmap.github.io/format.html)用于设计合成样例和后续输入解析。[PyCOLMAP](https://pypi.org/project/pycolmap/4.2.1/)（BSD-3-Clause）仅用于独立核对测试数据。
-- [moonbit_camera_models](https://mooncakes.io/docs/cxh04/moonbit_camera_models)（Apache-2.0）已提供相机模型和 `cameras.txt` 读写。ColmapAudit 关注采集清单、缺口定位和跨文件一致性，当前未依赖该库。
+如果需要读写相机内参，可参考 [moonbit_camera_models](https://mooncakes.io/docs/cxh04/moonbit_camera_models)（Apache-2.0）。ColmapAudit 自行解析核对引用所需的字段，未依赖该库。

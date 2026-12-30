@@ -12,4 +12,4 @@ keywords = [ "colmap", "photogrammetry", "sfm", "cli" ]
 
 preferred_target = "native"
 
-description = "Audit image registration gaps in COLMAP sparse reconstructions."
+description = "Find image registration gaps and validate tracks in COLMAP sparse text models."
