@@ -1,14 +1,77 @@
 # ColmapAudit
 
+[Mooncakes · 0.1.0](https://mooncakes.io/docs/a757765103-ops/colmap_audit@0.1.0) · [安装与调用](#从-mooncakes-安装) · [命令行示例](#从源码运行命令行) · [Windows 和 Linux CI](https://github.com/a757765103-ops/colmap_audit/actions/workflows/ci.yml)
+
 跑完 COLMAP，8 张图里注册了 5 张。剩下的 3 张恰好是转过墙角的那一段，还是分散在整条路上？
 
 ColmapAudit 用拍摄清单对照稀疏模型，列出没注册的照片、起止位置和文件名。它也会逐条核对图像特征和三维点轨迹，发现索引错位时给出文件名和行号。库和命令行都用 MoonBit 实现。
 
 ![ColmapAudit 离线报告，8 张图匹配 5 张，第 3 到第 5 张连续缺失](docs/report.png)
 
-## 先跑一个例子
+## 从 Mooncakes 安装
 
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 和本机 C 编译器。Windows 可用 Visual Studio 的 C++ 桌面开发工具，Linux 可用 GCC。项目默认编译到 Native，CI 使用 `moonc 1.0.0-rc3+59b6157b9`。仓库自带小型文本模型，跑示例无需安装 COLMAP 或下载照片。
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download) 后，在仓库外新建一个示例工程。已有 MoonBit 工程时，在工程根目录执行最后一行即可。
+
+```sh
+moon new --user local audit_demo
+cd audit_demo
+moon add a757765103-ops/colmap_audit@0.1.0
+```
+
+### 在 MoonBit 里调用
+
+下面用一份两行的清单验证安装。清单里有 `a.jpg` 和 `b.jpg`，模型里只有 `a.jpg`。把提醒阈值设为 1，报告就会指出缺失的 `b.jpg`。这个例子直接传入三段模型文本，无需安装 COLMAP 或准备照片。
+
+在示例工程根目录的 `moon.pkg` 中加入测试依赖。
+
+```text
+import {
+  "a757765103-ops/colmap_audit"
+} for "test"
+```
+
+在同一目录新建 `usage_test.mbt`，写入以下内容。
+
+```moonbit
+///|
+test "locate a missing capture" {
+  let model : @colmap_audit.ModelText = {
+    cameras: "7 PINHOLE 4 4 2 2 2 2",
+    images: "9 1 0 0 0 0 0 0 7 a.jpg\n0 0 -1 1 1 456",
+    points3d: "456 0 0 2 1 2 3 0.5 9 1",
+  }
+  let report = @colmap_audit.analyze(
+    model, manifest="a.jpg\nb.jpg", min_gap=1,
+  ).unwrap()
+  println(report.render_text())
+  assert_eq(report.counts.observations, 1)
+  let gap = report.registration.unwrap().missing_runs[0]
+  assert_eq(gap.start_name, "b.jpg")
+  assert_eq(report.status.exit_code(), 1)
+  assert_true(report.render_html().contains("b.jpg"))
+}
+```
+
+在 `audit_demo` 目录运行以下命令。Native 后端需要本机 C 编译器，Windows 可用 Visual Studio 的 C++ 桌面开发工具，Linux 可用 GCC。
+
+```sh
+moon test --target native
+```
+
+测试通过时，报告中会出现这两行。
+
+```text
+Matched 1/2 (50.0%)
+Missing 2: b.jpg
+```
+
+`REVIEW` 表示缺口达到了提醒阈值，测试本身应当通过。在业务代码中调用时，把 `"a757765103-ops/colmap_audit"` 加入调用方 `moon.pkg` 的常规 `import` 块，省去 `for "test"`。
+
+处理外部输入时，匹配 `analyze` 返回的 `Ok(report)` 或 `Err(diagnostic)`。两者都提供 `render_text()` 和 `render_json()`。通过检查后还可以调用 `report.render_html()` 得到完整网页字符串。完整接口见 [pkg.generated.mbti](pkg.generated.mbti)。
+
+## 从源码运行命令行
+
+下面的命令使用仓库里的模型和采集清单。请在示例工程外打开终端，克隆仓库后进入 `colmap_audit` 目录。项目默认编译到 Native，CI 使用 `moonc 1.0.0-rc3+59b6157b9`。
 
 ```sh
 git clone https://github.com/a757765103-ops/colmap_audit.git
@@ -127,32 +190,9 @@ colmap-audit analyze MODEL_DIR [--manifest FILE] [--min-gap K] [--strict-tracks]
 {"schema_version":"1.0","status":"error","code":"TRACK_MISMATCH","file":"points3D.txt","line":2,"message":"Point 101 references image 11 at index 0, which contains -1."}
 ```
 
-## 在 MoonBit 里调用
-
-库接收文本内容，文件读写由调用方负责。下面是一个可以放进本模块黑盒测试的例子。图像 9 有两个特征，第一个未关联，第二个指向三维点 456。
-
-```moonbit
-///|
-test "locate a missing capture" {
-  let model : @colmap_audit.ModelText = {
-    cameras: "7 PINHOLE 4 4 2 2 2 2",
-    images: "9 1 0 0 0 0 0 0 7 a.jpg\n0 0 -1 1 1 456",
-    points3d: "456 0 0 2 1 2 3 0.5 9 1",
-  }
-  let report = @colmap_audit.analyze(
-    model, manifest="a.jpg\nb.jpg", min_gap=1,
-  ).unwrap()
-  assert_eq(report.counts.observations, 1)
-  let gap = report.registration.unwrap().missing_runs[0]
-  assert_eq(gap.start_name, "b.jpg")
-  assert_eq(report.status.exit_code(), 1)
-  assert_true(report.render_html().contains("b.jpg"))
-}
-```
-
-处理外部输入时，匹配 `analyze` 返回的 `Ok(report)` 或 `Err(diagnostic)`。两者都提供 `render_text()` 和 `render_json()`。通过检查后还可以调用 `report.render_html()` 得到完整网页字符串。完整接口见 [pkg.generated.mbti](pkg.generated.mbti)。
-
 ## 本地验证
+
+在 `colmap_audit` 仓库根目录运行以下命令。
 
 ```sh
 moon fmt --check
